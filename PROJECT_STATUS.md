@@ -3,9 +3,8 @@
 _Last updated: 2026-12-17 (session 1)_
 
 ## Repository
-No existing trading-hub repository was found on the connected GitHub account (it holds
-website/game repos only). The project was created from scratch as a local git repository.
-**Not pushed to GitHub yet.** Creating a private repo needs owner approval.
+Private GitHub repo: https://github.com/ChrisnaMishra/ai-trading-intelligence-hub
+(created from scratch; no earlier trading-hub repo existed on the account).
 
 ## Completed and tested
 | Module | Evidence |
@@ -25,6 +24,7 @@ website/game repos only). The project was created from scratch as a local git re
 | Portfolio valuation + risk, watchlist | `tests/test_api.py` |
 | Frontend typecheck, unit tests, production build | `tsc -b`, `vitest`, `vite build` |
 | Dashboard in browser | Manually verified: overview, paper order, backtest, chart; no console errors |
+| GitHub Actions CI (lint, tests, audits, build) | Runs on every push to `main` |
 | Dependency audit | `pip-audit`: none found; `npm audit`: 0 vulnerabilities |
 
 Totals: **40 backend tests passed, 0 failed; 2 frontend tests passed.**
@@ -32,7 +32,6 @@ Totals: **40 backend tests passed, 0 failed; 2 frontend tests passed.**
 ## Not done / known limitations
 * Authentication: not implemented (localhost-only use until Phase 2).
 * PostgreSQL + docker-compose: files written, **not run** (Docker not installed on dev machine).
-* GitHub Actions CI: written, **not run** (repo not pushed).
 * Alpha Vantage adapter: **not verified live** (no API key).
 * No ML model, no Qlib/FinRL/TradingAgents integration (see docs/AI_MODELS.md).
 * No live/delayed data for any market; NEPSE and NSE/BSE rely on CSV import.
@@ -42,7 +41,6 @@ Totals: **40 backend tests passed, 0 failed; 2 frontend tests passed.**
 * Fee schedules are configurable defaults and must be verified against current broker rates.
 
 ## Credentials / access needed
-* Approval to create and push a **private GitHub repo** (account has `gh` access).
 * Optional: free Alpha Vantage key (`ALPHA_VANTAGE_API_KEY`).
 * Real historical CSVs for NEPSE / NSE / BSE (and index CSVs).
 * Docker Desktop installed, if you want the PostgreSQL stack.

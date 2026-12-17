@@ -13,8 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "backend"))
 
-from app.database.session import Base, SessionLocal, engine  # noqa: E402
 import app.models  # noqa: E402,F401
+from app.database.session import Base, SessionLocal, engine  # noqa: E402
 from app.models import WatchlistItem  # noqa: E402
 from app.services.market_data.simulator import generate  # noqa: E402
 from app.services.market_data.storage import upsert_series  # noqa: E402
