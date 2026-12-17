@@ -21,12 +21,15 @@ React dashboard, tests, CI, Docker files, docs.
 * Verify NEPSE/NSE layouts against real downloaded files; adjust column aliases.
 * Password change endpoint/UI; audit log of logins and paper orders.
 
-## Phase 3: Quant and ML
-1. Feature store from stored bars; walk-forward split utility with purge/embargo.
-2. scikit-learn / XGBoost classifier for 5-day forward return sign; compare vs rule baseline.
-3. Calibration report; ML feeds `model_confidence` only if it beats the baseline out of sample.
-4. Evaluate Qlib on a clean US dataset (Python-version compatibility check first).
-5. Portfolio-level backtests (multiple symbols, position sizing from Risk module).
+## Phase 3: Quant and ML (done, session 3)
+1. Done: causal feature builder; walk-forward splits with purge gap.
+2. Done: logistic / gradient boosting (+ optional XGBoost) vs rule-engine and base-rate baselines.
+3. Done: calibration report and promotion gate; only approved models feed `model_confidence`.
+4. Done (evaluation only): Qlib has no wheel for Python 3.15, so it is not integrated (see AI_MODELS.md).
+5. Done: portfolio-level backtests with equal-weight or ATR risk-based sizing.
+
+Follow-ups: train on real imported history; add a cost-aware target (forward return net of fees);
+probability-threshold strategy in the backtester using the walk-forward predictions.
 
 ## Phase 4: Product
 Reports (daily summary, signal log, PDF/CSV export), alerts, signal history tracking,

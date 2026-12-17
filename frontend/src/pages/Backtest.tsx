@@ -3,6 +3,7 @@ import { api, fmt } from "../api";
 import { Card, Empty, ErrorBox, Stat, tone, toneClass, useAsync, useMarket } from "../components/ui";
 import { SymbolPicker } from "../components/SymbolPicker";
 import { EquityChart } from "../components/Charts";
+import { PortfolioBacktest } from "../components/PortfolioBacktest";
 
 type Metrics = Record<string, number | null>;
 interface Result {
@@ -12,14 +13,14 @@ interface Result {
   trades: { entry_date: string; entry_price: number; exit_date: string; exit_price: number; quantity: number; pnl: number; return_pct: number }[];
 }
 
-const ROWS: [string, string, "pct" | "num" | "int"][] = [
+export const METRIC_ROWS: [string, string, "pct" | "num" | "int"][] = [
   ["total_return", "Total return", "pct"], ["annualized_return", "Annualised return", "pct"], ["max_drawdown", "Max drawdown", "pct"],
   ["sharpe_ratio", "Sharpe", "num"], ["sortino_ratio", "Sortino", "num"], ["win_rate", "Win rate", "pct"],
   ["profit_factor", "Profit factor", "num"], ["num_trades", "Trades", "int"], ["avg_trade_pnl", "Avg trade P/L", "num"],
 ];
-const show = (v: number | null | undefined, k: "pct" | "num" | "int") => (k === "pct" ? fmt.pct(v) : fmt.num(v, k === "int" ? 0 : 2));
+export const showMetric = (v: number | null | undefined, k: "pct" | "num" | "int") => (k === "pct" ? fmt.pct(v) : fmt.num(v, k === "int" ? 0 : 2));
 
-export default function Backtest() {
+function SingleBacktest() {
   const { market } = useMarket();
   const strategies = useAsync(() => api.get<Record<string, { params: Record<string, number>; description: string }>>("/backtest/strategies"), []);
   const [sym, setSym] = useState("");
@@ -72,12 +73,12 @@ export default function Backtest() {
       {res ? (
         <>
           <div className="border border-warn/40 bg-warn/10 text-amber-200 rounded px-3 py-2 text-xs">{res.disclaimer}</div>
-          <div className="grid gap-3 lg:grid-cols-3">
-            <Card title={`Equity curve · ${res.period.start} → ${res.period.end}`} className="lg:col-span-2"><EquityChart series={series} /></Card>
+          <div className="grid gap-3 xl:grid-cols-3">
+            <Card title={`Equity curve · ${res.period.start} → ${res.period.end}`} className="xl:col-span-2"><EquityChart series={series} /></Card>
             <Card title="Metrics vs benchmark">
               <table className="data"><thead><tr><th></th><th>Strategy</th><th>Buy &amp; hold</th></tr></thead><tbody>
-                {ROWS.map(([k, l, f]) => <tr key={k}><td>{l}</td><td className={`num ${f === "pct" ? toneClass(res.metrics[k]) : ""}`}>{show(res.metrics[k], f)}</td>
-                  <td className="num text-ink-300">{show(res.benchmark.metrics[k], f)}</td></tr>)}
+                {METRIC_ROWS.map(([k, l, f]) => <tr key={k}><td>{l}</td><td className={`num ${f === "pct" ? toneClass(res.metrics[k]) : ""}`}>{showMetric(res.metrics[k], f)}</td>
+                  <td className="num text-ink-300">{showMetric(res.benchmark.metrics[k], f)}</td></tr>)}
               </tbody></table>
               <div className="grid grid-cols-2 gap-2 mt-3"><Stat label="Final equity" value={fmt.num(res.metrics.final_equity, 0)} tone={tone(res.metrics.total_return)} /><Stat label="Fees paid" value={fmt.num(res.fees_paid)} /></div>
               <div className="text-[10px] text-ink-500 mt-2">{Object.entries(res.assumptions).map(([k, v]) => `${k}: ${v}`).join(" · ")}</div>
@@ -91,6 +92,20 @@ export default function Backtest() {
           </Card>
         </>
       ) : <Empty>Configure and run a backtest.</Empty>}
+    </div>
+  );
+}
+
+export default function Backtest() {
+  const [mode, setMode] = useState<"single" | "portfolio">("single");
+  return (
+    <div className="space-y-3">
+      <div className="flex rounded border border-ink-700 overflow-hidden w-fit">
+        {([["single", "Single stock"], ["portfolio", "Portfolio (multi-stock)"]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setMode(k)} className={`px-3 py-1 text-xs ${mode === k ? "bg-accent text-white" : "text-ink-300 hover:bg-ink-800"}`}>{l}</button>
+        ))}
+      </div>
+      {mode === "single" ? <SingleBacktest /> : <PortfolioBacktest />}
     </div>
   );
 }

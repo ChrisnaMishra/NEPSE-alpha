@@ -30,8 +30,10 @@ backend/app/
         indicators/     SMA, EMA, RSI(Wilder), MACD, Bollinger, ATR, volatility
         signals/        rule-based multi-factor signal engine with data-quality gate
         ai_agents/      7-role analyst workflow (deterministic) + optional LLM provider
+        ml/             causal features, walk-forward splits (purge gap), training vs
+                        baselines, promotion gate, hash-verified model serving
         risk/           position sizing, stop/target, portfolio risk metrics
-        backtesting/    event-driven engine, next-bar fills, costs, metrics
+        backtesting/    single-stock and multi-stock portfolio engines, next-bar fills, costs, metrics
         paper_trading/  virtual account, orders, fills, stale-price guard
         portfolio/      holdings, valuation, exposure
         reports/        (placeholder)
@@ -70,7 +72,9 @@ fake symbols (`DEMO-*`) so it can never be mistaken for a real instrument.
 * Indicators are causal (rolling/ewm only, no centred windows, no `shift(-n)` in features).
 * Backtester decides on bar *t* close and fills at bar *t+1* open, plus slippage.
 * Signal engine evaluates only on the last available bar.
-* ML (roadmap) must use walk-forward splits; a helper and test exist in `quant/`.
+* ML features use only bars <= t (tested); labels use `shift(-h)` and exist only in the label column.
+* Walk-forward folds are split by date. The `h` dates before each test block are purged from training (tested).
+* A model reaches signals only after passing the out-of-sample promotion gate; simulated data is never approved.
 
 ## Technology decisions log
 
@@ -79,6 +83,7 @@ fake symbols (`DEMO-*`) so it can never be mistaken for a real instrument.
 | SQLite default, Postgres optional | Zero-install local dev; Postgres via docker-compose. Docker is not installed on the dev machine yet. |
 | Indicators in pandas, not TA-Lib | TA-Lib needs a C library and has no reliable wheels for Python 3.15. Our implementations are tested against hand-computed values. |
 | Custom backtester first, Backtesting.py later | Backtesting.py is AGPL-3.0: fine for private use but restricts distribution. Custom engine gives market-specific costs and is fully tested. |
-| Qlib / FinRL / TradingAgents deferred | Heavy dependencies, Python-version constraints (they lag new Python releases), and they need real data first. See DEVELOPMENT_ROADMAP.md. |
+| scikit-learn for ML; XGBoost optional | BSD / Apache-2.0, wheels for Python 3.12 and 3.15. XGBoost is only used if installed. |
+| Qlib / FinRL / TradingAgents deferred | Heavy dependencies, Python-version constraints (pyqlib has no Python 3.15 wheel, checked 2026-12-17), and they need real data first. See DEVELOPMENT_ROADMAP.md. |
 | No yfinance / NSE-site scraping | Not an authorised API; violates provider terms. CSV import + Alpha Vantage (free key) instead. |
 | Rule-based analyst agents | Claude Pro has no API access. Agents are deterministic; an `LLMProvider` interface allows adding Anthropic API later if the owner chooses to pay. |

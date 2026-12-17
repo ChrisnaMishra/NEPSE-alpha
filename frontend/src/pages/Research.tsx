@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { Card, ErrorBox, useMarket } from "../components/ui";
+import { MLLab } from "../components/MLLab";
 
 interface Msg { role: "user" | "assistant"; text: string; sources?: { symbol: string; data_status?: string; as_of?: string }[] }
 const EXAMPLES = ["Which stocks are showing strong momentum?", "Analyse my portfolio risk", "Why DEMO-USTECH", "Compare DEMO-INIT DEMO-INBANK"];
 
-export default function Research() {
+function Assistant() {
   const { market } = useMarket();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState("");
@@ -36,5 +37,19 @@ export default function Research() {
         <button className="btn" disabled={busy}>Ask</button>
       </form>
     </Card>
+  );
+}
+
+export default function Research() {
+  const [tab, setTab] = useState<"assistant" | "ml">("assistant");
+  return (
+    <div className="space-y-3">
+      <div className="flex rounded border border-ink-700 overflow-hidden w-fit">
+        {([["assistant", "Research assistant"], ["ml", "ML Lab"]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)} className={`px-3 py-1 text-xs ${tab === k ? "bg-accent text-white" : "text-ink-300 hover:bg-ink-800"}`}>{l}</button>
+        ))}
+      </div>
+      {tab === "assistant" ? <Assistant /> : <MLLab />}
+    </div>
   );
 }

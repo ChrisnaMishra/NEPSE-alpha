@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-17 (session 2: Phase 2)_
+_Last updated: 2026-12-17 (session 3: Phase 3)_
 
 Private GitHub repo: https://github.com/ChrisnaMishra/ai-trading-intelligence-hub
 CI (GitHub Actions) runs on every push: backend on SQLite, backend on **PostgreSQL**
@@ -11,7 +11,7 @@ CI (GitHub Actions) runs on every push: backend on SQLite, backend on **PostgreS
 |---|---|
 | Backend app, config, health/readiness | `tests/test_api.py::test_health` |
 | Login, sessions, CSRF, lockout | `tests/test_auth.py`; browser sign-in/sign-out checked |
-| DB models + Alembic migrations 0001-0002 | `tests/test_migrations.py`; CI PostgreSQL job |
+| DB models + Alembic migrations 0001-0003 | `tests/test_migrations.py`; CI PostgreSQL job |
 | CSV import, dedupe, re-import upsert | `tests/test_api.py`, `test_signals_quality.py` |
 | Bulk import (generic, NSE UDiFF/legacy detection, EQ filter) | `tests/test_phase2.py` |
 | Fundamentals import → fundamental score / scanner | `test_fundamentals_import_feeds_signal` (hand-checked score 80) |
@@ -27,16 +27,27 @@ CI (GitHub Actions) runs on every push: backend on SQLite, backend on **PostgreS
 | Backtester (hand example, costs, no look-ahead) | `tests/test_backtest.py` |
 | Paper trading (fees, P/L, lot, stale, no shorting) | `tests/test_api.py` |
 | Portfolio valuation + risk, watchlist | `tests/test_api.py` |
+| ML features causal, label hand example | `tests/test_ml.py` |
+| Walk-forward folds: no overlap, purge gap >= horizon | `test_walk_forward_purge_and_order` |
+| Gate rejects random walk; approves planted effect; never approves simulated data | `tests/test_ml.py`; browser: DEMO model rejected |
+| Approved model feeds signal confidence + analyst veto; tampered artifact refused; retire | `test_planted_signal_is_learned_and_served` |
+| Portfolio backtest (hand examples, risk sizing cap, no look-ahead, API) | `tests/test_portfolio_bt.py`; browser checked |
 | Frontend typecheck, unit tests, production build | `tsc -b`, `vitest`, `vite build` |
 | Dependency audit | `pip-audit` and `npm audit` clean at last run |
 
-Totals: **60 backend tests passed, 0 failed (SQLite locally, PostgreSQL in CI); 2 frontend tests passed.**
+Totals: **73 backend tests passed, 0 failed (SQLite locally, PostgreSQL in CI); 2 frontend tests passed.**
 
 ## Not done / known limitations
 * docker-compose stack not run end to end (Docker not installed locally).
 * Alpha Vantage not verified live (no API key).
 * NEPSE / NSE bulk layouts tested with constructed samples, not real downloaded files.
-* No ML model; no Qlib/FinRL/TradingAgents (see docs/AI_MODELS.md).
+* No ML model is approved yet: only simulated DEMO data is loaded, and the gate rejects it by design.
+  Import real history (5+ stocks, ~1.5+ years) and train from Research → ML Lab.
+* Qlib evaluated, not integrated (no Python 3.15 wheel); FinRL/TradingAgents not integrated.
+* ML target is before costs; no probability-threshold strategy in the backtester yet.
+* Local `hub.db` was created by the app, not by Alembic, so `alembic upgrade` fails on it
+  ("table already exists"). The app adds new tables itself on SQLite. To use migrations
+  locally, run `alembic stamp head` once. Fresh databases and PostgreSQL migrate normally.
 * No live/delayed data for any market.
 * Rights issues and dividends not adjusted; NEPSE capital gains tax not applied.
 * Single user only; no password-change UI; no audit log.

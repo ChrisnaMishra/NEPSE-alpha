@@ -14,7 +14,7 @@ export function SignalDetail({ s }: { s: Signal }) {
         <div><div className="text-ink-500">Target 1</div>{fmt.num(s.target_1)}</div>
         <div><div className="text-ink-500">Target 2</div>{fmt.num(s.target_2)}</div>
         <div><div className="text-ink-500">R:R</div>{s.risk_reward}</div>
-        <div><div className="text-ink-500">Confidence*</div>{s.model_confidence}</div>
+        <div><div className="text-ink-500">{s.confidence_source === "ml_calibrated_probability" ? "ML probability" : "Confidence*"}</div>{s.model_confidence}</div>
       </div>
       <div className="grid grid-cols-5 gap-2 num">
         {Object.entries(s.scores ?? {}).map(([k, v]) => <div key={k}><div className="text-ink-500 capitalize">{k}</div>{v ?? "n/a"}</div>)}
@@ -22,6 +22,10 @@ export function SignalDetail({ s }: { s: Signal }) {
       <p>{s.explanation}</p>
       {s.evidence && <ul className="list-disc ml-5 text-ink-300">{Object.values(s.evidence).flat().map((e, i) => <li key={i}>{e}</li>)}</ul>}
       {s.invalidation && <div><b className="text-ink-300">Invalidated if:</b> {s.invalidation.join(" · ")}</div>}
+      {s.ml_model && <div className={s.ml_model.status === "approved" ? "text-accent" : "text-ink-500"}>
+        {s.ml_model.status === "approved"
+          ? `ML model #${s.ml_model.model_id} (${s.ml_model.model_type}, out-of-sample AUC ${s.ml_model.oos_auc}): P(up in ${s.ml_model.horizon} bars) = ${((s.ml_model.p_up ?? 0) * 100).toFixed(0)}%. ${s.ml_model.note ?? ""}`
+          : `ML: ${s.ml_model.note ?? s.ml_model.status}`}</div>}
       {s.data_quality && <div className="text-ink-500">Data quality: {s.data_quality.status} {[...s.data_quality.issues, ...s.data_quality.warnings].join("; ")}</div>}
       <div className="text-[10px] text-ink-500">*{s.disclaimer}</div>
     </div>

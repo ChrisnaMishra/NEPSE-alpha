@@ -1,6 +1,6 @@
 # Backtesting guide
 
-UI: **Backtesting** page. API: `POST /api/backtest`.
+UI: **Backtesting** page (Single stock / Portfolio toggle). API: `POST /api/backtest`, `POST /api/backtest/portfolio`.
 
 ## Mechanics
 * Long-only, all-in position sizing (one position at a time).
@@ -8,6 +8,18 @@ UI: **Backtesting** page. API: `POST /api/backtest`.
 * Costs: the market fee model (default) or a flat bps cost.
 * Lot size: NEPSE 10 units; India/US 1.
 * Benchmark: buy-and-hold on the same symbol, same costs.
+
+## Portfolio backtests (multi-stock)
+* Same strategies, run on many stocks of one market (all stocks if none selected, max 50) with **shared cash**.
+* Each day, exits are processed first and then entries, all at that stock's next-bar open ± slippage.
+* Sizing:
+  * `equal`: each new position gets min(cash, previous-close equity / max_positions).
+  * `risk`: fixed-fractional. Risk `risk_fraction` of equity between entry and a 2×ATR14 stop
+    (ATR from the decision bar), capped at `max_position_fraction` of equity.
+  * Both round down to the market lot size and never spend more cash than is available, fees included.
+* Benchmark: equal-weight buy-and-hold of the same stocks with the same costs.
+* Tested: hand examples for equal weighting and exit-then-entry cash reuse, the ATR risk cap, and no look-ahead.
+* The `risk` stop is used **only for sizing**. Exits come from the strategy, not from a stop order.
 
 ## Strategies
 | Name | Rule | Defaults |

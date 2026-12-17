@@ -25,6 +25,11 @@ All routes are under `/api`. Market codes: `NP`, `IN`, `US`.
 | GET | `/analysts/{market}/{symbol}` | 7-role analyst workflow |
 | GET | `/backtest/strategies` | Available strategies and default params |
 | POST | `/backtest` | Run a backtest |
+| POST | `/backtest/portfolio` | Multi-stock backtest: `market`, `symbols` (empty = all), `strategy`, `sizing` equal/risk, `max_positions`, `risk_fraction`, `max_position_fraction` |
+| POST | `/ml/train` | Train + walk-forward evaluate + gate: `market`, `horizon` (default 5), `model_type` auto/logistic/gradient_boosting/xgboost |
+| GET | `/ml/models?market=` | Model list with status and out-of-sample metrics |
+| GET | `/ml/models/{id}` | Full evaluation report (folds, calibration, baselines, gate reasons) |
+| POST | `/ml/models/{id}/retire` | Stop serving a model |
 | GET/POST | `/paper/accounts` | List / create paper accounts |
 | GET | `/paper/accounts/{id}` | Account summary |
 | GET/POST | `/paper/accounts/{id}/orders` | Order history / place a paper order |

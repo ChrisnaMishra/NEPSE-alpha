@@ -56,7 +56,9 @@ export interface Instrument {
 export interface Signal {
   symbol: string; company_name: string; market: Market; action: string; as_of?: string;
   entry_zone?: number[]; stop_loss?: number; target_1?: number; target_2?: number; risk_reward?: number;
-  model_confidence?: number; scores?: Record<string, number | null>; explanation: string;
+  model_confidence?: number; confidence_source?: string;
+  ml_model?: { status: string; p_up?: number; model_id?: number; model_type?: string; horizon?: number; oos_auc?: number; note?: string };
+  scores?: Record<string, number | null>; explanation: string;
   invalidation?: string[]; evidence?: Record<string, string[]>; regime?: string;
   data_quality?: { status: string; issues: string[]; warnings: string[] }; data_quality_status?: string;
   provenance?: { source: string; data_status: string; as_of: string } | null; generated_at?: string; disclaimer?: string;
