@@ -148,3 +148,52 @@ class SignalRecord(Base):
     payload: Mapped[dict] = mapped_column(JSON)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(64), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(16), default="admin")
+    failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AuthSession(Base):
+    """Server-side session. Only a SHA-256 hash of the cookie token is stored."""
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    user: Mapped[User] = relationship()
+
+
+class ExchangeHoliday(Base):
+    __tablename__ = "exchange_holidays"
+    __table_args__ = (UniqueConstraint("market", "date", name="uq_holiday_market_date"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    market: Mapped[str] = mapped_column(String(4), index=True)
+    date: Mapped[date] = mapped_column(Date)
+    description: Mapped[str] = mapped_column(String(200), default="")
+
+
+class CorporateAction(Base):
+    """Price-adjustment events. factor = how many shares one old share becomes
+    (2:1 split -> 2.0 ; 10% bonus -> 1.10). Prices before ex_date are divided by factor."""
+    __tablename__ = "corporate_actions"
+    __table_args__ = (UniqueConstraint("instrument_id", "ex_date", "action_type", name="uq_corp_action"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id", ondelete="CASCADE"), index=True)
+    ex_date: Mapped[date] = mapped_column(Date)
+    action_type: Mapped[str] = mapped_column(String(16))  # split | bonus
+    factor: Mapped[float] = mapped_column(Float)
+    note: Mapped[str] = mapped_column(String(300), default="")
+    instrument: Mapped[Instrument] = relationship()

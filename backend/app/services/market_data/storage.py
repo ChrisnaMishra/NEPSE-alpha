@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.markets import get_market
-from app.models import Instrument, PriceBar
+from app.models import CorporateAction, Instrument, PriceBar
 from app.services.market_data.base import PriceSeries
 
 
@@ -53,14 +53,38 @@ def upsert_series(db: Session, series: PriceSeries, name: str = "", sector: str 
             "source": series.source}
 
 
-def load_bars(db: Session, instrument: Instrument) -> pd.DataFrame:
+def load_bars(db: Session, instrument: Instrument, adjusted: bool = True) -> pd.DataFrame:
+    """Bars for an instrument. With adjusted=True, prices before each split/bonus ex-date are
+    divided by the action factor and volumes multiplied by it, so history is comparable."""
     rows = db.execute(
         select(PriceBar.date, PriceBar.open, PriceBar.high, PriceBar.low, PriceBar.close,
                PriceBar.volume, PriceBar.source, PriceBar.data_status)
         .where(PriceBar.instrument_id == instrument.id).order_by(PriceBar.date)
     ).all()
-    return pd.DataFrame(rows, columns=["date", "open", "high", "low", "close", "volume",
-                                       "source", "data_status"])
+    df = pd.DataFrame(rows, columns=["date", "open", "high", "low", "close", "volume",
+                                     "source", "data_status"])
+    df.attrs["adjusted"] = False
+    if adjusted and not df.empty:
+        actions = db.scalars(select(CorporateAction).where(CorporateAction.instrument_id == instrument.id)).all()
+        df = apply_adjustments(df, [(a.ex_date, a.factor) for a in actions])
+    return df
+
+
+def apply_adjustments(df: pd.DataFrame, actions: list[tuple]) -> pd.DataFrame:
+    """actions: (ex_date, factor). Pure function so it can be tested independently."""
+    if not actions:
+        return df
+    df = df.copy()
+    for col in ["open", "high", "low", "close", "volume"]:
+        df[col] = df[col].astype(float)
+    for ex_date, factor in actions:
+        if factor <= 0:
+            raise ValueError("adjustment factor must be positive")
+        before = df["date"] < ex_date
+        df.loc[before, ["open", "high", "low", "close"]] /= factor
+        df.loc[before, "volume"] *= factor
+    df.attrs["adjusted"] = True
+    return df
 
 
 def provenance(df: pd.DataFrame) -> dict:
@@ -69,4 +93,5 @@ def provenance(df: pd.DataFrame) -> dict:
     last = df.iloc[-1]
     statuses = sorted(set(df["data_status"]))
     return {"source": last["source"], "data_status": last["data_status"],
-            "mixed_statuses": statuses if len(statuses) > 1 else None, "as_of": str(last["date"])}
+            "mixed_statuses": statuses if len(statuses) > 1 else None, "as_of": str(last["date"]),
+            "adjusted_for_corporate_actions": bool(df.attrs.get("adjusted", False))}

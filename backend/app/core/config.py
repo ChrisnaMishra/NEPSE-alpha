@@ -52,6 +52,10 @@ class Settings:
         default_factory=lambda: float(os.getenv("PAPER_INITIAL_CAPITAL", "1000000"))
     )
 
+    session_hours: int = field(default_factory=lambda: int(os.getenv("SESSION_HOURS", "12")))
+    # Set COOKIE_SECURE=true when served over HTTPS.
+    cookie_secure: bool = field(default_factory=lambda: os.getenv("COOKIE_SECURE", "false").lower() == "true")
+
     @property
     def real_trading_enabled(self) -> bool:
         return REAL_TRADING_ENABLED

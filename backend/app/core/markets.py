@@ -54,6 +54,11 @@ def register_holidays(market_code: str, days: list[date]) -> None:
     _HOLIDAYS[get_market(market_code).code].update(days)
 
 
+def set_holidays(market_code: str, days: list[date]) -> None:
+    """Replace the in-memory holiday set for a market (used after DB load/import)."""
+    _HOLIDAYS[get_market(market_code).code] = set(days)
+
+
 def is_trading_day(market_code: str, day: date) -> bool:
     m = get_market(market_code)
     return day.weekday() in m.trading_weekdays and day not in _HOLIDAYS[m.code]

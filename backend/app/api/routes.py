@@ -6,47 +6,38 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import fundamentals_of, require_instrument
-from app.core.config import REAL_TRADING_ENABLED, settings
+from app.core.config import settings
 from app.core.fees import MIN_LOT, FlatBpsFeeModel, fee_model_for
 from app.core.markets import MARKETS, market_session
+from app.core.security import require_user
 from app.database.session import get_db
-from app.models import Holding, Instrument, PaperAccount, PaperOrder, WatchlistItem
+from app.models import CorporateAction, ExchangeHoliday, Holding, Instrument, PaperAccount, PaperOrder, WatchlistItem
 from app.services.ai_agents.assistant import answer
 from app.services.ai_agents.team import run_team
 from app.services.backtesting.engine import BacktestConfig, run_backtest
 from app.services.backtesting.strategies import STRATEGIES
 from app.services.market_data.base import ProviderError
+from app.services.market_data.bulk import import_bulk
+from app.services.market_data.calendars import import_csv as import_holiday_csv
+from app.services.market_data.calendars import list_holidays, load_into_memory
 from app.services.market_data.csv_provider import parse_csv
+from app.services.market_data.fundamentals import import_fundamentals
 from app.services.market_data.quality import assess
+from app.services.market_data.refresh import refresh_us
 from app.services.market_data.registry import provider_status
 from app.services.market_data.storage import load_bars, provenance, upsert_series
 from app.services.paper_trading.engine import OrderRejected, account_summary, create_account, place_order
 from app.services.portfolio.service import portfolio_summary
 from app.services.signals.engine import generate_signal
-from app.services.signals.scanner import scan, snapshot
+from app.services.signals.scanner import benchmark_instrument, scan, snapshot
 
-router = APIRouter(prefix="/api")
+router = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
 MarketCode = Literal["NP", "IN", "US"]
 SYMBOL_PATTERN = r"^[A-Za-z0-9\-\.&_]{1,32}$"
-
-
-# ---------- health ----------
-@router.get("/health")
-def health():
-    return {"status": "ok", "app": settings.app_name, "real_trading_enabled": REAL_TRADING_ENABLED}
-
-
-@router.get("/health/ready")
-def ready(db: Session = Depends(get_db)):
-    try:
-        db.execute(text("SELECT 1"))
-    except Exception as exc:  # pragma: no cover - exercised only when DB is down
-        raise HTTPException(503, f"database unavailable: {type(exc).__name__}") from exc
-    return {"status": "ready", "database": "ok", "providers": provider_status()}
 
 
 # ---------- markets & data ----------
@@ -134,6 +125,7 @@ class ScanRequest(BaseModel):
     max_volatility: float | None = None
     min_rs: float | None = None
     max_pe: float | None = None
+    min_rs_index: float | None = None
     min_market_cap: float | None = None
     trend: Literal["up", "down", "sideways"] | None = None
     macd_positive: bool | None = None
@@ -175,7 +167,7 @@ def signals(market: MarketCode | None = None, db: Session = Depends(get_db)):
 def analysts(market: MarketCode, symbol: str, db: Session = Depends(get_db)):
     inst = require_instrument(db, market, symbol)
     df = load_bars(db, inst)
-    bench_inst = db.scalar(select(Instrument).where(Instrument.market == market, Instrument.is_index == 1))
+    bench_inst = benchmark_instrument(db, market)
     bench = load_bars(db, bench_inst) if bench_inst else None
     held = db.scalars(select(Holding)).all()
     total = sum(h.quantity * h.avg_price for h in held if h.instrument.market == market)
@@ -363,3 +355,119 @@ class AskRequest(BaseModel):
 @router.post("/assistant/ask")
 def ask(req: AskRequest, db: Session = Depends(get_db)):
     return answer(db, req.question, req.market)
+
+
+# ---------- holiday calendars ----------
+@router.get("/holidays/{market}")
+def holidays(market: MarketCode, db: Session = Depends(get_db)):
+    return list_holidays(db, market)
+
+
+@router.post("/holidays/{market}/import")
+async def import_holidays(market: MarketCode, file: UploadFile = File(...), db: Session = Depends(get_db)):
+    try:
+        return import_holiday_csv(db, market, await _read_upload(file))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HTTPException(422, f"Could not import holidays: {exc}") from exc
+
+
+@router.delete("/holidays/{market}/{holiday_id}", status_code=204)
+def delete_holiday(market: MarketCode, holiday_id: int, db: Session = Depends(get_db)):
+    h = db.get(ExchangeHoliday, holiday_id)
+    if h is None or h.market != market:
+        raise HTTPException(404, "Holiday not found")
+    db.delete(h)
+    db.commit()
+    load_into_memory(db)
+
+
+# ---------- corporate actions ----------
+class CorporateActionCreate(BaseModel):
+    market: MarketCode
+    symbol: str = Field(pattern=SYMBOL_PATTERN)
+    ex_date: date
+    action_type: Literal["split", "bonus"]
+    # split: new shares per old share (2-for-1 -> 2). bonus: percent (10% bonus -> 10).
+    value: float = Field(gt=0, le=10_000)
+    note: str = Field("", max_length=300)
+
+
+@router.get("/corporate-actions/{market}/{symbol}")
+def corporate_actions(market: MarketCode, symbol: str, db: Session = Depends(get_db)):
+    inst = require_instrument(db, market, symbol)
+    rows = db.scalars(select(CorporateAction).where(CorporateAction.instrument_id == inst.id).order_by(CorporateAction.ex_date))
+    return [{"id": a.id, "ex_date": str(a.ex_date), "action_type": a.action_type, "factor": a.factor, "note": a.note} for a in rows]
+
+
+@router.post("/corporate-actions", status_code=201)
+def add_corporate_action(req: CorporateActionCreate, db: Session = Depends(get_db)):
+    inst = require_instrument(db, req.market, req.symbol)
+    factor = req.value if req.action_type == "split" else 1 + req.value / 100
+    if db.scalar(select(CorporateAction).where(CorporateAction.instrument_id == inst.id, CorporateAction.ex_date == req.ex_date,
+                                               CorporateAction.action_type == req.action_type)):
+        raise HTTPException(409, "This action is already recorded")
+    a = CorporateAction(instrument_id=inst.id, ex_date=req.ex_date, action_type=req.action_type, factor=factor, note=req.note)
+    db.add(a)
+    db.commit()
+    return {"id": a.id, "factor": factor}
+
+
+@router.delete("/corporate-actions/{action_id}", status_code=204)
+def delete_corporate_action(action_id: int, db: Session = Depends(get_db)):
+    a = db.get(CorporateAction, action_id)
+    if a is None:
+        raise HTTPException(404, "Not found")
+    db.delete(a)
+    db.commit()
+
+
+# ---------- bulk & fundamentals import ----------
+async def _read_upload(file: UploadFile) -> bytes:
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "File larger than 10 MB")
+    return content
+
+
+@router.post("/import/bulk")
+async def import_bulk_csv(market: MarketCode = Form(...),
+                          layout: Literal["auto", "generic", "nse_legacy", "nse_udiff", "nepse_price"] = Form("auto"),
+                          file: UploadFile = File(...), db: Session = Depends(get_db)):
+    content = await _read_upload(file)
+    try:
+        return import_bulk(db, market, content, layout, source_label=f"bulk:{(file.filename or 'upload')[:40]}")
+    except (ProviderError, ValueError, KeyError, UnicodeDecodeError) as exc:
+        db.rollback()
+        raise HTTPException(422, f"Could not import: {exc}") from exc
+
+
+@router.post("/import/fundamentals")
+async def import_fundamentals_csv(market: MarketCode = Form(...), source: str = Form(..., min_length=1, max_length=100),
+                                  file: UploadFile = File(...), db: Session = Depends(get_db)):
+    try:
+        return import_fundamentals(db, market, await _read_upload(file), source)
+    except (ValueError, UnicodeDecodeError) as exc:
+        db.rollback()
+        raise HTTPException(422, f"Could not import fundamentals: {exc}") from exc
+
+
+# ---------- provider refresh ----------
+class RefreshRequest(BaseModel):
+    symbols: list[str] = Field(min_length=1, max_length=25)
+
+    @field_validator("symbols")
+    @classmethod
+    def valid_symbols(cls, v):
+        import re
+        bad = [s for s in v if not re.fullmatch(SYMBOL_PATTERN, s)]
+        if bad:
+            raise ValueError(f"invalid symbols: {bad}")
+        return [s.upper() for s in v]
+
+
+@router.post("/providers/alpha-vantage/refresh")
+def refresh_alpha_vantage(req: RefreshRequest, db: Session = Depends(get_db)):
+    try:
+        return refresh_us(db, req.symbols)
+    except ProviderError as exc:
+        raise HTTPException(400, str(exc)) from exc

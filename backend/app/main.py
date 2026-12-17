@@ -1,23 +1,39 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import app.models  # noqa: F401  (register tables)
+from app.api.auth_routes import public
 from app.api.routes import router
 from app.core.config import settings
-from app.database.session import Base, engine
+from app.database.session import Base, SessionLocal, engine
+from app.services.market_data.calendars import load_into_memory
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    db = SessionLocal()
+    try:
+        load_into_memory(db)
+    except Exception:  # tables may not exist yet before migrations; calendars stay empty
+        logging.getLogger(__name__).warning("Holiday calendars not loaded")
+    finally:
+        db.close()
+    yield
+
+
 def create_app(create_tables: bool = True) -> FastAPI:
-    app = FastAPI(title=settings.app_name, version="0.1.0",
+    app = FastAPI(title=settings.app_name, version="0.2.0", lifespan=lifespan,
                   description="Analysis, screening, backtesting and PAPER trading. Real-money execution is disabled.")
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
-                       allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type"])
+                       allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-Requested-With"])
+    app.include_router(public)
     app.include_router(router)
     if create_tables and settings.database_url.startswith("sqlite"):
         # Dev convenience for SQLite. PostgreSQL deployments use `alembic upgrade head`.

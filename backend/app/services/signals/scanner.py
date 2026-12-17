@@ -12,7 +12,7 @@ from app.services.indicators.core import compute_all
 from app.services.market_data.storage import load_bars
 
 
-def snapshot(db: Session, inst: Instrument) -> dict | None:
+def snapshot(db: Session, inst: Instrument, benchmark_roc60: float | None = None) -> dict | None:
     df = load_bars(db, inst)
     if len(df) < 2:
         return None
@@ -30,7 +30,9 @@ def snapshot(db: Session, inst: Instrument) -> dict | None:
             "volume_ratio": n(r["volume"] / r["vol_avg20"]) if pd.notna(r["vol_avg20"]) and r["vol_avg20"] else None,
             "rsi14": n(r["rsi14"]), "macd_hist": n(r["macd_hist"]), "sma50": n(r["sma50"]), "sma200": n(r["sma200"]),
             "roc20": n(r["roc20"]), "roc60": n(r["roc60"]), "volatility": n(r["vol20"]), "trend": trend,
-            "pe_ratio": inst.pe_ratio, "market_cap": inst.market_cap,
+            "rs_vs_index": n((1 + r["roc60"]) / (1 + benchmark_roc60) - 1)
+            if benchmark_roc60 is not None and pd.notna(r["roc60"]) else None,
+            "pe_ratio": inst.pe_ratio, "pb_ratio": inst.pb_ratio, "market_cap": inst.market_cap,
             "data_status": r["data_status"], "source": r["source"]}
 
 
@@ -42,13 +44,34 @@ def scan(db: Session, market: str | None = None, watchlist_only: bool = False, f
     if watchlist_only:
         q = q.where(Instrument.id.in_(select(WatchlistItem.instrument_id)))
     out = []
+    bench_cache: dict[str, float | None] = {}
     for inst in db.scalars(q):
         if inst.is_index and not include_indices:
             continue
-        s = snapshot(db, inst)
+        if inst.market not in bench_cache:
+            bench_cache[inst.market] = benchmark_roc60(db, inst.market)
+        s = snapshot(db, inst, bench_cache[inst.market])
         if s and _passes(s, filters or {}):
             out.append(s)
     return sorted(out, key=lambda s: (s["roc20"] is None, -(s["roc20"] or 0)))
+
+
+def benchmark_instrument(db: Session, market: str) -> Instrument | None:
+    """The market's primary index (first listed in MARKETS), else any imported index."""
+    from app.core.markets import get_market
+    idx = db.scalars(select(Instrument).where(Instrument.market == market, Instrument.is_index == 1)).all()
+    primary = get_market(market).indices[0]
+    return next((i for i in idx if i.name == primary), idx[0] if idx else None)
+
+
+def benchmark_roc60(db: Session, market: str) -> float | None:
+    inst = benchmark_instrument(db, market)
+    if inst is None:
+        return None
+    df = load_bars(db, inst)
+    if len(df) < 61:
+        return None
+    return float(df["close"].iloc[-1] / df["close"].iloc[-61] - 1)
 
 
 def _passes(s: dict, f: dict) -> bool:
@@ -64,7 +87,7 @@ def _passes(s: dict, f: dict) -> bool:
     checks = [rng("close", "min_price", "max_price"), rng("change_pct", "min_change", "max_change"),
               rng("volume", "min_volume", None), rng("rsi14", "min_rsi", "max_rsi"),
               rng("volatility", None, "max_volatility"), rng("roc20", "min_rs", None),
-              rng("pe_ratio", None, "max_pe"), rng("market_cap", "min_market_cap", None)]
+              rng("pe_ratio", None, "max_pe"), rng("rs_vs_index", "min_rs_index", None), rng("market_cap", "min_market_cap", None)]
     if f.get("trend") and s["trend"] != f["trend"]:
         return False
     if f.get("macd_positive") is not None and s["macd_hist"] is not None and (s["macd_hist"] > 0) != f["macd_positive"]:

@@ -1,4 +1,7 @@
 from app.models.tables import (  # noqa: F401
+    AuthSession,
+    CorporateAction,
+    ExchangeHoliday,
     Holding,
     Instrument,
     PaperAccount,
@@ -6,5 +9,6 @@ from app.models.tables import (  # noqa: F401
     PaperPosition,
     PriceBar,
     SignalRecord,
+    User,
     WatchlistItem,
 )
