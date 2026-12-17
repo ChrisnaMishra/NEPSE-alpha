@@ -1,0 +1,25 @@
+# secrets
+.env
+.env.*
+!.env.example
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.db
+*.sqlite3
+# node
+node_modules/
+dist/
+*.tsbuildinfo
+# data
+data/imports/*
+!data/imports/.gitkeep
+# os/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

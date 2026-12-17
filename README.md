@@ -1,0 +1,77 @@
+# AI Trading Intelligence Hub
+
+Multi-market (NEPSE · NSE/BSE · NYSE/NASDAQ) market analysis, screening, signals,
+backtesting, **paper trading** and portfolio tracking.
+
+> **Real-money execution is disabled by design.** No broker integration exists. Everything
+> here is for education and research, not investment advice.
+
+## What works today (v0.1)
+
+| Area | Status |
+|---|---|
+| FastAPI backend + health checks (`/api/health`, `/api/health/ready`) | Working |
+| SQLite (default) / PostgreSQL (docker-compose) + Alembic migrations | Working (Postgres path not yet run, see status) |
+| CSV import for any market, with dedupe and data-quality checks | Working |
+| Alpha Vantage adapter (US) | Written, **not verified live** (no key) |
+| Indicators: SMA, EMA, RSI, MACD, Bollinger, ATR, volatility | Working, tested against hand calculations |
+| Stock scanner (price, change, volume, RSI, MACD, MAs, RS, trend, volatility, P/E, market cap) | Working |
+| Signal engine (entry/stop/targets/R:R/scores/invalidations, data-quality gate) | Working (rule-based; no ML yet) |
+| 7-role analyst team (deterministic, final analyst applies vetoes) | Working |
+| Backtester with NEPSE/India/US fee models, slippage, next-bar fills | Working |
+| Paper trading with simulated fills and stale-price guard | Working |
+| Portfolio tracking, sector exposure, volatility, VaR | Working |
+| Local research assistant (answers only from stored data) | Working |
+| React dashboard (13 sections) | Working; Reports is a placeholder |
+| Auth, ML models, Qlib/FinRL/TradingAgents, live data feeds | **Not built yet**, see `docs/DEVELOPMENT_ROADMAP.md` |
+
+Full status: [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Quick start (Windows PowerShell, no Docker needed)
+
+Prerequisites: Python 3.11+ and Node.js 20+.
+
+```powershell
+# 1. Backend
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+python ..\scripts\seed_demo.py            # optional: SIMULATED demo data (DEMO-* symbols)
+uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+```powershell
+# 2. Frontend (second terminal)
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173. The API docs are at http://127.0.0.1:8000/docs.
+
+macOS/Linux: use `source .venv/bin/activate` and `python ../scripts/seed_demo.py`.
+
+## Tests
+
+```powershell
+cd backend; pytest -q; ruff check app tests
+cd ..\frontend; npx tsc -b; npx vitest run
+```
+
+## Using real data
+
+No free, authorised live API exists for NEPSE or NSE/BSE, so the app imports CSV files.
+Go to **Markets → Import CSV** and upload a file with `date,open,high,low,close,volume`
+columns (see `data/samples/sample_ohlcv.csv`). Index data (NEPSE, NIFTY 50, SENSEX,
+S&P 500, NASDAQ) is imported the same way with the *Index* option.
+See [docs/MARKET_DATA_SOURCES.md](docs/MARKET_DATA_SOURCES.md).
+
+## Documentation
+
+[Installation](docs/INSTALLATION.md) · [Architecture](docs/ARCHITECTURE.md) ·
+[API](docs/API_DOCUMENTATION.md) · [Data sources](docs/MARKET_DATA_SOURCES.md) ·
+[AI models](docs/AI_MODELS.md) · [Backtesting](docs/BACKTESTING_GUIDE.md) ·
+[Paper trading](docs/PAPER_TRADING_GUIDE.md) · [Security](docs/SECURITY.md) ·
+[Troubleshooting](docs/TROUBLESHOOTING.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md) ·
+[Contributing](CONTRIBUTING.md)

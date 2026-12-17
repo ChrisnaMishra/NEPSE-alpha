@@ -1,0 +1,76 @@
+from datetime import date, timedelta
+
+import pandas as pd
+
+from app.services.market_data.base import normalise_ohlcv
+from app.services.market_data.quality import assess
+from app.services.market_data.simulator import generate
+from app.services.signals.engine import generate_signal
+
+
+def trending(days=300, step=0.004):
+    end = date.today()
+    s = generate("US", "DEMO-UP", days=days, drift=step, vol=0.005, seed=11, end=end).bars
+    return s
+
+
+def test_uptrend_scores_positive_with_long_levels():
+    sig = generate_signal(trending(), "US", "DEMO-UP")
+    # Smooth synthetic uptrend is overbought (RSI > 70), so the engine may say HOLD rather than chase.
+    assert sig["action"] in {"BUY", "HOLD"}
+    assert sig["scores"]["trend"] == 100 and sig["scores"]["composite"] > 0
+    assert sig["stop_loss"] < sig["entry_zone"][0] <= sig["entry_zone"][1] < sig["target_1"] < sig["target_2"]
+    assert sig["risk_reward"] > 0 and sig["invalidation"]
+    assert sig["scores"]["fundamental"] is None
+    assert 0 <= sig["model_confidence"] <= 100
+
+
+def test_buy_when_factors_align():
+    from app.services.signals import engine
+    row = pd.Series({"close": 110.0, "sma20": 105.0, "sma50": 100.0, "sma200": 90.0, "rsi14": 60.0,
+                     "macd_hist": 0.5, "roc20": 0.06})
+    trend, _ = engine.score_trend(row)
+    tech, _ = engine.score_technical(row)
+    # trend: +0.3+0.35+0.35 = 1.0 ; tech: RSI 60 -> +0.2, MACD +0.4, ROC 0.06*5=0.3 -> 0.9
+    assert abs(trend - 1.0) < 1e-9 and abs(tech - 0.9) < 1e-9
+    composite = (0.4 * trend + 0.35 * tech) / 0.75  # volume neutral excluded here
+    assert composite >= 0.35
+
+
+def test_downtrend_produces_sell():
+    s = generate("US", "DEMO-DN", days=300, drift=-0.004, vol=0.005, seed=11).bars
+    sig = generate_signal(s, "US", "DEMO-DN")
+    assert sig["action"] == "SELL" and sig["scores"]["composite"] < 0
+    assert sig["stop_loss"] > sig["target_1"] > sig["target_2"]
+
+
+def test_stale_data_withholds_signal():
+    s = trending()
+    sig = generate_signal(s, "US", "X", today=date.today() + timedelta(days=30))
+    assert sig["action"] == "NO_SIGNAL" and "stale" in sig["explanation"].lower()
+
+
+def test_insufficient_bars_withholds_signal():
+    sig = generate_signal(trending(days=30), "US", "X")
+    assert sig["action"] == "NO_SIGNAL"
+
+
+def test_quality_detects_bad_rows():
+    s = trending(100)
+    s.loc[5, "high"] = s.loc[5, "low"] - 1
+    s.loc[6, "close"] = -1
+    q = assess(s, "US")
+    assert q["status"] == "fail" and len(q["issues"]) >= 2
+
+
+def test_normalise_dedupes_and_sorts():
+    raw = pd.DataFrame({"Date": ["2024-01-03", "2024-01-02", "2024-01-03"], "Open": [1, 1, 2],
+                        "High": [2, 2, 3], "Low": [1, 1, 1], "Close": ["1,000", 1.5, 2.5], "Volume": [1, 2, 3]})
+    out = normalise_ohlcv(raw)
+    assert [str(d) for d in out["date"]] == ["2024-01-02", "2024-01-03"]
+    assert out["close"].tolist() == [1.5, 2.5]  # duplicate date keeps last occurrence
+
+
+def test_nepse_calendar_sunday_to_thursday():
+    s = generate("NP", "DEMO", days=50).bars
+    assert set(pd.to_datetime(s["date"]).dt.day_of_week) <= {6, 0, 1, 2, 3}

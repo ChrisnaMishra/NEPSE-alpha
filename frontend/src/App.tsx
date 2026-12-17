@@ -1,0 +1,84 @@
+import { useState } from "react";
+import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
+import { MARKETS, type Market } from "./api";
+import { MarketProvider } from "./components/ui";
+import Overview from "./pages/Overview";
+import Markets from "./pages/Markets";
+import Scanner from "./pages/Scanner";
+import Signals from "./pages/Signals";
+import Analysts from "./pages/Analysts";
+import ChartsPage from "./pages/ChartsPage";
+import Backtest from "./pages/Backtest";
+import Paper from "./pages/Paper";
+import Portfolio from "./pages/Portfolio";
+import Watchlist from "./pages/Watchlist";
+import Research from "./pages/Research";
+import Reports from "./pages/Reports";
+import SettingsPage from "./pages/Settings";
+
+const NAV = [
+  ["/", "Overview"], ["/markets", "Markets"], ["/scanner", "Stock Scanner"], ["/signals", "AI Signals"],
+  ["/analysts", "AI Analyst Team"], ["/charts", "Charts"], ["/backtest", "Backtesting"], ["/paper", "Paper Trading"],
+  ["/portfolio", "Portfolio"], ["/watchlist", "Watchlist"], ["/research", "Research"], ["/reports", "Reports"],
+  ["/settings", "Settings"],
+] as const;
+
+export default function App() {
+  const [market, setMarket] = useState<Market>(() => (localStorage.getItem("market") as Market) || "NP");
+  const [navOpen, setNavOpen] = useState(false);
+  const choose = (m: Market) => { setMarket(m); localStorage.setItem("market", m); };
+  return (
+    <MarketProvider value={{ market, setMarket: choose }}>
+      <BrowserRouter>
+        <div className="flex h-full">
+          <aside className={`${navOpen ? "flex" : "hidden"} md:flex fixed md:static z-20 inset-y-0 left-0 w-52 shrink-0 flex-col bg-ink-900 border-r border-ink-800`}>
+            <div className="px-4 py-3 border-b border-ink-800">
+              <div className="text-[13px] font-bold tracking-wide">AI TRADING</div>
+              <div className="text-[10px] text-ink-500 tracking-[0.2em]">INTELLIGENCE HUB</div>
+            </div>
+            <nav className="flex-1 overflow-y-auto py-2">
+              {NAV.map(([to, label]) => (
+                <NavLink key={to} to={to} end={to === "/"} onClick={() => setNavOpen(false)}
+                  className={({ isActive }) => `block px-4 py-1.5 ${isActive ? "bg-ink-800 text-white border-l-2 border-accent" : "text-ink-300 hover:text-white border-l-2 border-transparent"}`}>
+                  {label}
+                </NavLink>
+              ))}
+            </nav>
+            <div className="px-4 py-2 text-[10px] text-ink-500 border-t border-ink-800">PAPER MODE · real-money execution disabled</div>
+          </aside>
+          <div className="flex-1 flex flex-col min-w-0">
+            <header className="flex items-center gap-3 px-4 h-11 border-b border-ink-800 bg-ink-900">
+              <button className="md:hidden btn-ghost" onClick={() => setNavOpen(!navOpen)} aria-label="Menu">☰</button>
+              <div className="flex rounded border border-ink-700 overflow-hidden">
+                {MARKETS.map((m) => (
+                  <button key={m.code} onClick={() => choose(m.code)}
+                    className={`px-3 py-1 text-xs ${market === m.code ? "bg-accent text-white" : "text-ink-300 hover:bg-ink-800"}`}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+              <div className="ml-auto text-[11px] text-ink-500 hidden sm:block">Educational analysis only. Not investment advice.</div>
+            </header>
+            <main className="flex-1 overflow-y-auto p-4">
+              <Routes>
+                <Route path="/" element={<Overview />} />
+                <Route path="/markets" element={<Markets />} />
+                <Route path="/scanner" element={<Scanner />} />
+                <Route path="/signals" element={<Signals />} />
+                <Route path="/analysts" element={<Analysts />} />
+                <Route path="/charts" element={<ChartsPage />} />
+                <Route path="/backtest" element={<Backtest />} />
+                <Route path="/paper" element={<Paper />} />
+                <Route path="/portfolio" element={<Portfolio />} />
+                <Route path="/watchlist" element={<Watchlist />} />
+                <Route path="/research" element={<Research />} />
+                <Route path="/reports" element={<Reports />} />
+                <Route path="/settings" element={<SettingsPage />} />
+              </Routes>
+            </main>
+          </div>
+        </div>
+      </BrowserRouter>
+    </MarketProvider>
+  );
+}
