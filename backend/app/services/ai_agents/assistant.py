@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Instrument
 from app.services.market_data.storage import load_bars, provenance
+from app.services.ml.serve import predict_latest
 from app.services.portfolio.service import portfolio_summary
 from app.services.signals.engine import generate_signal
 from app.services.signals.scanner import scan, snapshot
@@ -57,7 +58,8 @@ def answer(db: Session, question: str, market: str | None = None) -> dict:
         df = load_bars(db, inst)
         prov = provenance(df)
         fund = {"pe_ratio": inst.pe_ratio, "pb_ratio": inst.pb_ratio} if inst.pe_ratio is not None else None
-        s = generate_signal(df, inst.market, inst.symbol, inst.name, fund, provenance=prov)
+        s = generate_signal(df, inst.market, inst.symbol, inst.name, fund, provenance=prov,
+                            ml=predict_latest(db, inst.market, df))
         body = s["explanation"]
         if s["action"] != "NO_SIGNAL":
             body += "\nEvidence: " + "; ".join(sum(s["evidence"].values(), []))

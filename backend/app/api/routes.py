@@ -15,10 +15,11 @@ from app.core.fees import MIN_LOT, FlatBpsFeeModel, fee_model_for
 from app.core.markets import MARKETS, market_session
 from app.core.security import require_user
 from app.database.session import get_db
-from app.models import CorporateAction, ExchangeHoliday, Holding, Instrument, PaperAccount, PaperOrder, WatchlistItem
+from app.models import CorporateAction, ExchangeHoliday, Holding, Instrument, MLModel, PaperAccount, PaperOrder, WatchlistItem
 from app.services.ai_agents.assistant import answer
 from app.services.ai_agents.team import run_team
 from app.services.backtesting.engine import BacktestConfig, run_backtest
+from app.services.backtesting.portfolio import PortfolioConfig, run_portfolio_backtest
 from app.services.backtesting.strategies import STRATEGIES
 from app.services.market_data.base import ProviderError
 from app.services.market_data.bulk import import_bulk
@@ -30,6 +31,8 @@ from app.services.market_data.quality import assess
 from app.services.market_data.refresh import refresh_us
 from app.services.market_data.registry import provider_status
 from app.services.market_data.storage import load_bars, provenance, upsert_series
+from app.services.ml.serve import predict_latest
+from app.services.ml.train import train_market
 from app.services.paper_trading.engine import OrderRejected, account_summary, create_account, place_order
 from app.services.portfolio.service import portfolio_summary
 from app.services.signals.engine import generate_signal
@@ -143,7 +146,8 @@ def signal(market: MarketCode, symbol: str, db: Session = Depends(get_db)):
     inst = require_instrument(db, market, symbol)
     df = load_bars(db, inst)
     return generate_signal(df, market, inst.symbol, inst.name, fundamentals_of(inst),
-                           stale_after_days=settings.stale_after_days, provenance=provenance(df))
+                           stale_after_days=settings.stale_after_days, provenance=provenance(df),
+                           ml=predict_latest(db, market, df))
 
 
 @router.get("/signals")
@@ -155,9 +159,10 @@ def signals(market: MarketCode | None = None, db: Session = Depends(get_db)):
     for inst in db.scalars(q):
         df = load_bars(db, inst)
         s = generate_signal(df, inst.market, inst.symbol, inst.name, fundamentals_of(inst),
-                            stale_after_days=settings.stale_after_days, provenance=provenance(df))
+                            stale_after_days=settings.stale_after_days, provenance=provenance(df),
+                            ml=predict_latest(db, inst.market, df))
         out.append({k: s.get(k) for k in ["symbol", "company_name", "market", "action", "as_of", "entry_zone",
-                                          "stop_loss", "target_1", "target_2", "risk_reward", "model_confidence",
+                                          "stop_loss", "target_1", "target_2", "risk_reward", "model_confidence", "confidence_source",
                                           "scores", "explanation", "provenance"]}
                    | {"data_quality_status": s["data_quality"]["status"]})
     return out
@@ -173,7 +178,8 @@ def analysts(market: MarketCode, symbol: str, db: Session = Depends(get_db)):
     total = sum(h.quantity * h.avg_price for h in held if h.instrument.market == market)
     mine = sum(h.quantity * h.avg_price for h in held if h.instrument_id == inst.id)
     return run_team(df, market, inst.symbol, inst.name, fundamentals_of(inst), bench,
-                    portfolio_weight=(mine / total) if total else 0.0, provenance=provenance(df))
+                    portfolio_weight=(mine / total) if total else 0.0, provenance=provenance(df),
+                    ml=predict_latest(db, market, df))
 
 
 # ---------- backtesting ----------
@@ -471,3 +477,102 @@ def refresh_alpha_vantage(req: RefreshRequest, db: Session = Depends(get_db)):
         return refresh_us(db, req.symbols)
     except ProviderError as exc:
         raise HTTPException(400, str(exc)) from exc
+
+
+class PortfolioBacktestRequest(BaseModel):
+    market: MarketCode
+    symbols: list[str] = Field(default_factory=list, max_length=50)  # empty = all stocks in the market (max 50)
+    strategy: str
+    params: dict[str, float] = {}
+    start: date | None = None
+    end: date | None = None
+    initial_capital: float = Field(1_000_000, gt=0, le=1e12)
+    sizing: Literal["equal", "risk"] = "equal"
+    max_positions: int = Field(10, ge=1, le=50)
+    risk_fraction: float = Field(0.01, gt=0, le=0.1)
+    max_position_fraction: float = Field(0.2, gt=0, le=1)
+    use_market_fees: bool = True
+    cost_bps: float = Field(10, ge=0, le=500)
+    slippage_bps: float = Field(5, ge=0, le=500)
+
+
+@router.post("/backtest/portfolio")
+def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_db)):
+    q = select(Instrument).where(Instrument.market == req.market, Instrument.is_index == 0)
+    wanted = {s.upper() for s in req.symbols}
+    frames = {}
+    for inst in db.scalars(q):
+        if wanted and inst.symbol not in wanted:
+            continue
+        df = load_bars(db, inst)
+        if req.start:
+            df = df[df["date"] >= req.start]
+        if req.end:
+            df = df[df["date"] <= req.end]
+        frames[inst.symbol] = df
+        if len(frames) >= 50:
+            break
+    missing = sorted(wanted - set(frames))
+    if missing:
+        raise HTTPException(404, f"Not found in {req.market}: {', '.join(missing)}")
+    cfg = PortfolioConfig(initial_capital=req.initial_capital, slippage_bps=req.slippage_bps,
+                          fee_model=fee_model_for(req.market) if req.use_market_fees else FlatBpsFeeModel(req.cost_bps),
+                          lot_size=MIN_LOT.get(req.market, 1), sizing=req.sizing, max_positions=req.max_positions,
+                          risk_fraction=req.risk_fraction, max_position_fraction=req.max_position_fraction)
+    try:
+        return run_portfolio_backtest(frames, req.strategy,
+                                      {k: (int(v) if float(v).is_integer() else v) for k, v in req.params.items()}, cfg)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+# ---------- machine learning ----------
+class TrainRequest(BaseModel):
+    market: MarketCode
+    horizon: int = Field(5, ge=1, le=60)
+    model_type: Literal["auto", "logistic", "gradient_boosting", "xgboost"] = "auto"
+    symbols: list[str] = Field(default_factory=list, max_length=500)
+
+
+def _model_summary(m: MLModel) -> dict:
+    c = m.report["candidates"][m.model_type]["oos"]
+    return {"id": m.id, "market": m.market, "horizon": m.horizon, "model_type": m.model_type, "status": m.status,
+            "created_at": m.created_at.isoformat(), "oos_auc": c["auc"], "oos_brier": c["brier"], "oos_n": c["n"],
+            "rule_auc": m.report["baselines"]["rule_engine"]["auc"], "gate_reasons": m.report["gate"]["reasons"],
+            "data_statuses": m.report.get("data_statuses"), "symbols": len(m.report.get("symbols", []))}
+
+
+@router.post("/ml/train", status_code=201)
+def ml_train(req: TrainRequest, db: Session = Depends(get_db)):
+    try:
+        rec = train_market(db, req.market, req.horizon, req.model_type, [s.upper() for s in req.symbols] or None)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(422, str(exc)) from exc
+    return {**_model_summary(rec), "report": rec.report}
+
+
+@router.get("/ml/models")
+def ml_models(market: MarketCode | None = None, db: Session = Depends(get_db)):
+    q = select(MLModel).order_by(MLModel.id.desc())
+    if market:
+        q = q.where(MLModel.market == market)
+    return [_model_summary(m) for m in db.scalars(q)]
+
+
+@router.get("/ml/models/{model_id}")
+def ml_model(model_id: int, db: Session = Depends(get_db)):
+    m = db.get(MLModel, model_id)
+    if m is None:
+        raise HTTPException(404, "Model not found")
+    return {**_model_summary(m), "report": m.report}
+
+
+@router.post("/ml/models/{model_id}/retire")
+def ml_retire(model_id: int, db: Session = Depends(get_db)):
+    m = db.get(MLModel, model_id)
+    if m is None:
+        raise HTTPException(404, "Model not found")
+    m.status = "retired"
+    db.commit()
+    return _model_summary(m)

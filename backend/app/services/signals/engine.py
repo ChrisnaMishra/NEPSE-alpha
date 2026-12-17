@@ -98,7 +98,7 @@ def regime(row: pd.Series) -> str:
 
 def generate_signal(df: pd.DataFrame, market: str, symbol: str, name: str = "",
                     fundamentals: dict | None = None, today=None, stale_after_days: int = 5,
-                    provenance: dict | None = None) -> dict:
+                    provenance: dict | None = None, ml: dict | None = None) -> dict:
     quality = assess(df, market, today=today, stale_after_days=stale_after_days, min_bars=MIN_BARS)
     base = {"symbol": symbol, "company_name": name, "market": market,
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -129,6 +129,11 @@ def generate_signal(df: pd.DataFrame, market: str, symbol: str, name: str = "",
     confidence = round(100 * min(1.0, 0.5 * abs(composite) / 0.6 + 0.5 * agreement), 1)
     if quality["status"] == "warn":
         confidence = round(confidence * 0.8, 1)
+    confidence_source = "factor_agreement"
+    ml_ok = bool(ml and ml.get("status") == "approved")
+    if ml_ok and action in ("BUY", "SELL"):
+        p = ml["p_up"] if action == "BUY" else 1 - ml["p_up"]
+        confidence, confidence_source = round(100 * p, 1), "ml_calibrated_probability"
 
     close = float(row["close"])
     a = float(row["atr14"]) if pd.notna(row["atr14"]) else close * 0.02
@@ -155,10 +160,11 @@ def generate_signal(df: pd.DataFrame, market: str, symbol: str, name: str = "",
             "target_2": round(t2, 2), "risk_reward": rr,
             "scores": {"technical": to100(tech), "trend": to100(trend), "volume": to100(vol),
                        "fundamental": to100(fund), "composite": round(composite, 3)},
-            "model_confidence": confidence, "regime": regime(row),
+            "model_confidence": confidence, "confidence_source": confidence_source, "regime": regime(row),
             "evidence": {"trend": ev_t, "technical": ev_k, "volume": ev_v, "fundamental": ev_f},
             "indicators": {k: _num(row.get(k)) for k in
                            ["close", "sma20", "sma50", "sma200", "rsi14", "macd", "macd_signal",
                             "macd_hist", "atr14", "vol20", "roc20", "roc60"]},
             "explanation": explanation, "invalidation": invalid,
-            "ml_model": {"status": "not_trained", "note": "ML predictions are on the roadmap; no ML input used."}}
+            "ml_model": ml if ml_ok else {"status": (ml or {}).get("status", "none"),
+                                          "note": "No approved ML model for this market; confidence is the factor-agreement heuristic."}}

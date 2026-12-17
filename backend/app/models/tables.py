@@ -197,3 +197,19 @@ class CorporateAction(Base):
     factor: Mapped[float] = mapped_column(Float)
     note: Mapped[str] = mapped_column(String(300), default="")
     instrument: Mapped[Instrument] = relationship()
+
+
+class MLModel(Base):
+    """A trained model and its out-of-sample evaluation. Only status == 'approved' is served."""
+    __tablename__ = "ml_models"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    market: Mapped[str] = mapped_column(String(4), index=True)
+    horizon: Mapped[int] = mapped_column(Integer)
+    model_type: Mapped[str] = mapped_column(String(32))
+    features: Mapped[list] = mapped_column(JSON)
+    status: Mapped[str] = mapped_column(String(16))  # approved | rejected | retired
+    report: Mapped[dict] = mapped_column(JSON)
+    artifact_path: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    artifact_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

@@ -4,6 +4,7 @@ from app.models.tables import (  # noqa: F401
     ExchangeHoliday,
     Holding,
     Instrument,
+    MLModel,
     PaperAccount,
     PaperOrder,
     PaperPosition,

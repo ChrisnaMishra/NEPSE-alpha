@@ -5,6 +5,7 @@ from pathlib import Path
 
 # CI sets TEST_DATABASE_URL to run the suite against PostgreSQL; locally a temp SQLite file is used.
 _tmp = Path(tempfile.mkdtemp()) / "test.db"
+os.environ["MODEL_DIR"] = str(Path(tempfile.mkdtemp()) / "models")
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_tmp.as_posix()}"
 sys.path.insert(0, str(Path(__file__).absolute().parents[1]))
 

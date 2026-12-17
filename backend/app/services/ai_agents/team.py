@@ -16,8 +16,8 @@ def _report(role, findings, evidence, risks, limitations, rec):
 
 def run_team(df: pd.DataFrame, market: str, symbol: str, name: str = "", fundamentals: dict | None = None,
              benchmark: pd.DataFrame | None = None, portfolio_weight: float = 0.0,
-             capital: float = 1_000_000, provenance: dict | None = None, today=None) -> dict:
-    sig = generate_signal(df, market, symbol, name, fundamentals, provenance=provenance, today=today)
+             capital: float = 1_000_000, provenance: dict | None = None, today=None, ml: dict | None = None) -> dict:
+    sig = generate_signal(df, market, symbol, name, fundamentals, provenance=provenance, today=today, ml=ml)
     base_lim = [f"Data status: {(provenance or {}).get('data_status')}"]
     if sig["action"] == "NO_SIGNAL":
         return {"symbol": symbol, "market": market, "agents": [],
@@ -53,9 +53,20 @@ def run_team(df: pd.DataFrame, market: str, symbol: str, name: str = "", fundame
     r = rets.dropna()
     drift = float(r.tail(250).mean() * 252) if len(r) else 0.0
     hit = float((r.tail(250) > 0).mean()) if len(r) else 0.0
-    agents.append(_report("Quantitative Analyst", f"Annualised drift (last 250 bars) {drift:+.1%}; up-day ratio {hit:.0%}",
-                          [f"{len(r)} daily returns analysed"], ["Past drift does not persist reliably"],
-                          ["No trained ML model yet"], "POSITIVE" if drift > 0.05 else "NEGATIVE" if drift < -0.05 else "NEUTRAL"))
+    ml_ok = bool(ml and ml.get("status") == "approved")
+    if ml_ok:
+        p_up = ml["p_up"]
+        agents.append(_report("Quantitative Analyst",
+                              f"ML model #{ml['model_id']} ({ml['model_type']}): P(up in {ml['horizon']} bars) = {p_up:.0%}",
+                              [f"Out-of-sample AUC {ml['oos_auc']}, Brier {ml['oos_brier']}",
+                               f"Annualised drift (last 250 bars) {drift:+.1%}; up-day ratio {hit:.0%}"],
+                              ["Model edge is small and can decay; probability is before costs"], [],
+                              "POSITIVE" if p_up >= 0.55 else "NEGATIVE" if p_up <= 0.45 else "NEUTRAL"))
+    else:
+        agents.append(_report("Quantitative Analyst", f"Annualised drift (last 250 bars) {drift:+.1%}; up-day ratio {hit:.0%}",
+                              [f"{len(r)} daily returns analysed"], ["Past drift does not persist reliably"],
+                              ["No approved ML model for this market"],
+                              "POSITIVE" if drift > 0.05 else "NEGATIVE" if drift < -0.05 else "NEUTRAL"))
     # 5 Risk
     var95 = historical_var(r.tail(250))
     mdd = max_drawdown(df["close"].astype(float).tail(250))
@@ -81,6 +92,8 @@ def run_team(df: pd.DataFrame, market: str, symbol: str, name: str = "", fundame
         vetoes.append("Position already concentrated")
     if sig["action"] == "BUY" and not (row["close"] > row["sma50"] if pd.notna(row["sma50"]) else False):
         vetoes.append("Price below SMA50: no long entries against the intermediate trend")
+    if sig["action"] == "BUY" and ml_ok and ml["p_up"] < 0.45:
+        vetoes.append(f"ML model disagrees (P(up) {ml['p_up']:.0%})")
     decision = "NO TRADE" if vetoes and sig["action"] == "BUY" else sig["action"]
     if decision == "SELL" and market in ("NP", "IN"):
         note = "SELL means exit/avoid (no retail short selling assumed)."
@@ -90,4 +103,4 @@ def run_team(df: pd.DataFrame, market: str, symbol: str, name: str = "", fundame
                     f"Signal engine said {sig['action']}; after independent checks: {decision}",
                     [sig["explanation"]] + ([note] if note else []), vetoes, base_lim, decision)
     return {"symbol": symbol, "market": market, "agents": agents, "final": final, "signal": sig,
-            "llm_used": False}
+            "llm_used": False, "ml_used": ml_ok}
