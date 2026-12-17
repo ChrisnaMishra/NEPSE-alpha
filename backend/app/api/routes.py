@@ -37,6 +37,7 @@ from app.services.paper_trading.engine import OrderRejected, account_summary, cr
 from app.services.portfolio.service import portfolio_summary
 from app.services.signals.engine import generate_signal
 from app.services.signals.scanner import benchmark_instrument, scan, snapshot
+from app.services.tracking.alerts import evaluate_all
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
 MarketCode = Literal["NP", "IN", "US"]
@@ -110,8 +111,10 @@ async def import_csv(market: MarketCode = Form(...), symbol: str = Form(..., pat
     if series.bars.empty:
         raise HTTPException(422, "CSV contained no valid rows")
     res = upsert_series(db, series, name=name, sector=sector or None, is_index=is_index)
-    df = load_bars(db, require_instrument(db, market, symbol))
-    return {**res, "quality": assess(df, market, stale_after_days=settings.stale_after_days)}
+    inst = require_instrument(db, market, symbol)
+    df = load_bars(db, inst)
+    return {**res, "quality": assess(df, market, stale_after_days=settings.stale_after_days),
+            "alerts": evaluate_all(db, {inst.id})}
 
 
 # ---------- scanner & signals ----------
@@ -441,10 +444,11 @@ async def import_bulk_csv(market: MarketCode = Form(...),
                           file: UploadFile = File(...), db: Session = Depends(get_db)):
     content = await _read_upload(file)
     try:
-        return import_bulk(db, market, content, layout, source_label=f"bulk:{(file.filename or 'upload')[:40]}")
+        res = import_bulk(db, market, content, layout, source_label=f"bulk:{(file.filename or 'upload')[:40]}")
     except (ProviderError, ValueError, KeyError, UnicodeDecodeError) as exc:
         db.rollback()
         raise HTTPException(422, f"Could not import: {exc}") from exc
+    return {**res, "alerts": evaluate_all(db)}
 
 
 @router.post("/import/fundamentals")
@@ -474,9 +478,10 @@ class RefreshRequest(BaseModel):
 @router.post("/providers/alpha-vantage/refresh")
 def refresh_alpha_vantage(req: RefreshRequest, db: Session = Depends(get_db)):
     try:
-        return refresh_us(db, req.symbols)
+        res = refresh_us(db, req.symbols)
     except ProviderError as exc:
         raise HTTPException(400, str(exc)) from exc
+    return {**res, "alerts": evaluate_all(db)}
 
 
 class PortfolioBacktestRequest(BaseModel):

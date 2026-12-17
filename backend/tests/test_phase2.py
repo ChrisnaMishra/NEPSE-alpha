@@ -106,8 +106,9 @@ def test_bulk_endpoint(client):
         for d in range(1, 4):
             rows.append(f"{sym},2024-01-0{d},10,11,9,10,100")
     r = client.post("/api/import/bulk", data={"market": "IN"}, files={"file": ("b.csv", "\n".join(rows), "text/csv")})
-    assert r.status_code == 200 and r.json() == {"layout": "generic", "symbols": 2, "inserted": 6, "updated": 0,
-                                                 "data_status": "imported"}
+    body = r.json()
+    assert r.status_code == 200 and body.pop("alerts") == {"rules_checked": 0, "events_created": 0}
+    assert body == {"layout": "generic", "symbols": 2, "inserted": 6, "updated": 0, "data_status": "imported"}
     assert len(client.get("/api/prices/IN/AAA").json()["bars"]) == 3
     bad = client.post("/api/import/bulk", data={"market": "IN"}, files={"file": ("b.csv", "a,b\n1,2", "text/csv")})
     assert bad.status_code == 422

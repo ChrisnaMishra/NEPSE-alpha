@@ -1,4 +1,6 @@
 from app.models.tables import (  # noqa: F401
+    AlertEvent,
+    AlertRule,
     AuthSession,
     CorporateAction,
     ExchangeHoliday,

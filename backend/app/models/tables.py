@@ -139,7 +139,10 @@ class PaperOrder(Base):
 
 
 class SignalRecord(Base):
+    """A signal as it was produced on `as_of` (source 'recorded'), or reconstructed later from
+    data up to `as_of` only (source 'backfill', rules only, no fundamentals/ML)."""
     __tablename__ = "signals"
+    __table_args__ = (UniqueConstraint("instrument_id", "as_of", name="uq_signal_instrument_date"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id", ondelete="CASCADE"), index=True)
@@ -213,3 +216,34 @@ class MLModel(Base):
     artifact_path: Mapped[str | None] = mapped_column(String(300), nullable=True)
     artifact_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AlertRule(Base):
+    __tablename__ = "alert_rules"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(24))
+    threshold: Mapped[float | None] = mapped_column(Float, nullable=True)
+    note: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    active: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    instrument: Mapped[Instrument] = relationship()
+
+
+class AlertEvent(Base):
+    """One trigger of a rule on one bar. Unique per (rule, bar) so re-evaluating never duplicates."""
+    __tablename__ = "alert_events"
+    __table_args__ = (UniqueConstraint("rule_id", "bar_date", name="uq_alert_rule_bar"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    rule_id: Mapped[int] = mapped_column(ForeignKey("alert_rules.id", ondelete="CASCADE"), index=True)
+    bar_date: Mapped[date] = mapped_column(Date)
+    message: Mapped[str] = mapped_column(String(300))
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    data_status: Mapped[str] = mapped_column(String(16))
+    read: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    rule: Mapped[AlertRule] = relationship()

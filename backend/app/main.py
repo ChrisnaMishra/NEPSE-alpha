@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import app.models  # noqa: F401  (register tables)
 from app.api.auth_routes import public
 from app.api.routes import router
+from app.api.tracking_routes import router as tracking_router
 from app.core.config import settings
 from app.database.session import Base, SessionLocal, engine
 from app.services.market_data.calendars import load_into_memory
@@ -29,12 +30,13 @@ async def lifespan(_app: FastAPI):
 
 
 def create_app(create_tables: bool = True) -> FastAPI:
-    app = FastAPI(title=settings.app_name, version="0.2.0", lifespan=lifespan,
+    app = FastAPI(title=settings.app_name, version="0.4.0", lifespan=lifespan,
                   description="Analysis, screening, backtesting and PAPER trading. Real-money execution is disabled.")
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
                        allow_methods=["GET", "POST", "DELETE"], allow_headers=["Content-Type", "X-Requested-With"])
     app.include_router(public)
     app.include_router(router)
+    app.include_router(tracking_router)
     if create_tables and settings.database_url.startswith("sqlite"):
         # Dev convenience for SQLite. PostgreSQL deployments use `alembic upgrade head`.
         Base.metadata.create_all(engine)
