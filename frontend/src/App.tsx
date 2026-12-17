@@ -14,10 +14,27 @@ import Portfolio from "./pages/Portfolio";
 import Watchlist from "./pages/Watchlist";
 import Research from "./pages/Research";
 import Reports from "./pages/Reports";
+import Alerts from "./pages/Alerts";
 import SettingsPage from "./pages/Settings";
 import Login from "./pages/Login";
 
 interface AuthStatus { authenticated: boolean; username: string | null; user_exists: boolean }
+
+function AlertBell() {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    const load = () => api.get<{ unread: number }>("/alerts/events?limit=1").then((r) => setUnread(r.unread)).catch(() => undefined);
+    load();
+    const t = window.setInterval(load, 60_000);
+    window.addEventListener("hub:alerts", load);
+    return () => { window.clearInterval(t); window.removeEventListener("hub:alerts", load); };
+  }, []);
+  return (
+    <NavLink to="/alerts" className="relative btn-ghost text-[11px] py-0.5" aria-label={`Alerts, ${unread} unread`} title="Alerts">
+      Alerts{unread > 0 && <span className="ml-1 rounded-full bg-down px-1.5 text-[10px] font-bold text-white">{unread}</span>}
+    </NavLink>
+  );
+}
 
 const NAV = [
   ["/", "Overview"], ["/markets", "Markets"], ["/scanner", "Stock Scanner"], ["/signals", "AI Signals"],
@@ -50,6 +67,7 @@ export default function App() {
     <MarketProvider value={{ market, setMarket: choose }}>
       <BrowserRouter>
         <div className="flex h-full">
+          {navOpen && <div className="md:hidden fixed inset-0 z-10 bg-black/60" onClick={() => setNavOpen(false)} aria-hidden />}
           <aside className={`${navOpen ? "flex" : "hidden"} md:flex fixed md:static z-20 inset-y-0 left-0 w-52 shrink-0 flex-col bg-ink-900 border-r border-ink-800`}>
             <div className="px-4 py-3 border-b border-ink-800">
               <div className="text-[13px] font-bold tracking-wide">AI TRADING</div>
@@ -66,7 +84,7 @@ export default function App() {
             <div className="px-4 py-2 text-[10px] text-ink-500 border-t border-ink-800">PAPER MODE · real-money execution disabled</div>
           </aside>
           <div className="flex-1 flex flex-col min-w-0">
-            <header className="flex items-center gap-3 px-4 h-11 border-b border-ink-800 bg-ink-900">
+            <header className="flex flex-wrap items-center gap-2 sm:gap-3 px-2 sm:px-4 py-1.5 min-h-11 border-b border-ink-800 bg-ink-900">
               <button className="md:hidden btn-ghost" onClick={() => setNavOpen(!navOpen)} aria-label="Menu">☰</button>
               <div className="flex rounded border border-ink-700 overflow-hidden">
                 {MARKETS.map((m) => (
@@ -76,11 +94,12 @@ export default function App() {
                   </button>
                 ))}
               </div>
-              <div className="ml-auto text-[11px] text-ink-500 hidden sm:block">Educational analysis only. Not investment advice.</div>
-              <span className="text-[11px] text-ink-300">{auth.username}</span>
+              <div className="ml-auto text-[11px] text-ink-500 hidden lg:block">Educational analysis only. Not investment advice.</div>
+              <AlertBell />
+              <span className="text-[11px] text-ink-300 hidden sm:inline">{auth.username}</span>
               <button className="btn-ghost text-[11px] py-0.5" onClick={logout}>Sign out</button>
             </header>
-            <main className="flex-1 overflow-y-auto p-4">
+            <main className="flex-1 overflow-y-auto p-2 sm:p-4">
               <Routes>
                 <Route path="/" element={<Overview />} />
                 <Route path="/markets" element={<Markets />} />
@@ -95,6 +114,7 @@ export default function App() {
                 <Route path="/research" element={<Research />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/alerts" element={<Alerts />} />
               </Routes>
             </main>
           </div>

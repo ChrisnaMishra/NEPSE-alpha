@@ -43,7 +43,7 @@ def daily_report(db: Session, market: str) -> dict:
     accounts = [account_summary(db, a) for a in db.scalars(select(PaperAccount).where(PaperAccount.market == market))]
     track = summarize(history(db, market=market))
     return {
-        "market": market, "market_name": MARKETS[market].name, "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "market": market, "market_name": MARKETS[market].name, "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
         "latest_bar_date": latest, "data_status_counts": dict(Counter(s["data_status"] for s in snaps)),
         "instruments": len(stocks),
         "indices": [{"symbol": s["symbol"], "close": s["close"], "change_pct": s["change_pct"], "date": s["date"],

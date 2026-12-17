@@ -31,9 +31,20 @@ React dashboard, tests, CI, Docker files, docs.
 Follow-ups: train on real imported history; add a cost-aware target (forward return net of fees);
 probability-threshold strategy in the backtester using the walk-forward predictions.
 
-## Phase 4: Product
-Reports (daily summary, signal log, PDF/CSV export), alerts, signal history tracking,
-optional LLM provider (only with owner approval for API costs), mobile layout polish.
+## Phase 4: Product (done, session 4, except the LLM provider)
+* Done: signal track record. Record today's signals or backfill past ones (rules only), with outcomes from next-bar open.
+* Done: in-app alerts, evaluated after every import, one event per rule per bar.
+* Done: daily report per market, on screen and printable (browser Print → PDF); CSV exports.
+* Done: `scripts/daily_run.py` for a scheduled end-of-day run.
+* Done: phone layout (menu drawer with backdrop, scrollable tables, compact header).
+* **Not done, needs owner decision:** optional LLM provider. An Anthropic API key is a paid
+  service, separate from a Claude Pro subscription. It will only be added if the owner approves the cost.
+
+## Possible Phase 5
+* Email or Telegram delivery of alerts (needs an account/token you provide).
+* Cost-aware ML target and a probability-threshold strategy in the backtester.
+* Faster backfill: compute indicators once per symbol instead of once per past bar.
+* Password change and an audit log.
 
 ## Out of scope until explicitly approved
 Real-money order execution of any kind.

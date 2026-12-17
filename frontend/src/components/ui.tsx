@@ -35,7 +35,7 @@ export function Card({ title, right, children, className = "" }: { title?: React
           {right}
         </header>
       )}
-      <div className="p-3">{children}</div>
+      <div className="p-3 overflow-x-auto">{children}</div>
     </section>
   );
 }

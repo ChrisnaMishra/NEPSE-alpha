@@ -30,6 +30,19 @@ All routes are under `/api`. Market codes: `NP`, `IN`, `US`.
 | GET | `/ml/models?market=` | Model list with status and out-of-sample metrics |
 | GET | `/ml/models/{id}` | Full evaluation report (folds, calibration, baselines, gate reasons) |
 | POST | `/ml/models/{id}/retire` | Stop serving a model |
+| POST | `/history/record` | Save today's signal per stock (`market`, `symbols` optional). Same day = update. |
+| POST | `/history/backfill` | Reconstruct past signals from data up to each date (`market`, `symbols` ≤ 20, `bars` ≤ 750). Rules only; never overwrites recorded ones. |
+| GET | `/history/signals?market=&symbol=&source=` | Records with outcomes (`ret_5`, `ret_20`, `first_hit`, `correct`, `status`) and a summary |
+| GET | `/alerts/kinds` | Available alert conditions |
+| GET/POST | `/alerts/rules` | List / create (`market`, `symbol`, `kind`, `threshold`, `note`) |
+| PATCH/DELETE | `/alerts/rules/{id}` | Pause/resume (`active`) / delete |
+| GET | `/alerts/events?unread_only=` | Triggered alerts and unread count |
+| POST | `/alerts/events/read`, `/alerts/evaluate` | Mark all read / check all rules now |
+| GET | `/reports/daily/{market}` and `/reports/daily/{market}.html` | Daily report as JSON / printable page |
+| GET | `/export/signal-history.csv`, `/export/alerts.csv`, `/export/holdings.csv`, `/export/paper-orders.csv?account_id=` | CSV downloads |
+
+Import endpoints (`/import/csv`, `/import/bulk`, `/providers/alpha-vantage/refresh`) now also return
+`alerts: {rules_checked, events_created}`.
 | GET/POST | `/paper/accounts` | List / create paper accounts |
 | GET | `/paper/accounts/{id}` | Account summary |
 | GET/POST | `/paper/accounts/{id}/orders` | Order history / place a paper order |

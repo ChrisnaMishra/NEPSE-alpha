@@ -36,7 +36,8 @@ backend/app/
         backtesting/    single-stock and multi-stock portfolio engines, next-bar fills, costs, metrics
         paper_trading/  virtual account, orders, fills, stale-price guard
         portfolio/      holdings, valuation, exposure
-        reports/        (placeholder)
+        tracking/       signal history + outcome evaluation, alert rules/evaluation
+        reports/        daily market report, printable HTML, CSV (formula-safe)
     alembic/        migrations
 quant/          research notebooks/strategies/models live here (not imported by the app)
 data/imports    user CSV drops; data/samples sample CSV format

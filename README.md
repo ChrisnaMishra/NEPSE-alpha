@@ -6,7 +6,7 @@ backtesting, **paper trading** and portfolio tracking.
 > **Real-money execution is disabled by design.** No broker integration exists. Everything
 > here is for education and research, not investment advice.
 
-## What works today (v0.1)
+## What works today (v0.4)
 
 | Area | Status |
 |---|---|
@@ -20,14 +20,19 @@ backtesting, **paper trading** and portfolio tracking.
 | Alpha Vantage adapter (US) + EOD refresh | Tested with mocked responses; **not verified live** (no key) |
 | Indicators: SMA, EMA, RSI, MACD, Bollinger, ATR, volatility | Working, tested against hand calculations |
 | Stock scanner (price, change, volume, RSI, MACD, MAs, RS, trend, volatility, P/E, market cap) | Working |
-| Signal engine (entry/stop/targets/R:R/scores/invalidations, data-quality gate) | Working (rule-based; no ML yet) |
+| Signal engine (entry/stop/targets/R:R/scores/invalidations, data-quality gate) | Working (rules decide; approved ML model sets confidence) |
+| ML Lab: walk-forward training, baselines, promotion gate, calibration | Working; nothing approved on simulated demo data (by design) |
 | 7-role analyst team (deterministic, final analyst applies vetoes) | Working |
-| Backtester with NEPSE/India/US fee models, slippage, next-bar fills | Working |
+| Backtester with NEPSE/India/US fee models, slippage, next-bar fills | Working, single stock and multi-stock portfolio |
 | Paper trading with simulated fills and stale-price guard | Working |
 | Portfolio tracking, sector exposure, volatility, VaR | Working |
 | Local research assistant (answers only from stored data) | Working |
-| React dashboard (13 sections) | Working; Reports is a placeholder |
-| ML models, Qlib/FinRL/TradingAgents, live data feeds, reports | **Not built yet**, see `docs/DEVELOPMENT_ROADMAP.md` |
+| Signal track record (recorded + backfilled, outcomes, hit rate by confidence) | Working |
+| Alerts (price, RSI, daily move, BUY/SELL signal), checked after each import | Working; in-app only |
+| Daily report per market (screen + printable/PDF), CSV exports | Working |
+| `scripts/daily_run.py` end-of-day job for Task Scheduler | Working |
+| React dashboard (13 sections + Alerts), phone layout | Working |
+| Live/delayed data feeds, LLM provider, email/SMS alerts, Qlib/FinRL | **Not built**, see `docs/DEVELOPMENT_ROADMAP.md` |
 
 Full status: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { api, fmt } from "../api";
+import { api, downloadCsv, fmt } from "../api";
 import { Card, Empty, ErrorBox, Stat, tone, toneClass, useAsync, useMarket } from "../components/ui";
 import { SymbolPicker } from "../components/SymbolPicker";
 import { EquityChart } from "../components/Charts";
@@ -7,7 +7,7 @@ import { PortfolioBacktest } from "../components/PortfolioBacktest";
 
 type Metrics = Record<string, number | null>;
 interface Result {
-  metrics: Metrics; benchmark: { name: string; metrics: Metrics }; fees_paid: number; disclaimer: string;
+  symbol: string; strategy: string; metrics: Metrics; benchmark: { name: string; metrics: Metrics }; fees_paid: number; disclaimer: string;
   period: { start: string; end: string }; assumptions: Record<string, unknown>;
   equity_curve: { date: string; equity: number }[]; benchmark_curve: { date: string; equity: number }[];
   trades: { entry_date: string; entry_price: number; exit_date: string; exit_price: number; quantity: number; pnl: number; return_pct: number }[];
@@ -84,7 +84,7 @@ function SingleBacktest() {
               <div className="text-[10px] text-ink-500 mt-2">{Object.entries(res.assumptions).map(([k, v]) => `${k}: ${v}`).join(" · ")}</div>
             </Card>
           </div>
-          <Card title={`Trades · ${res.trades.length}`}>
+          <Card title={`Trades · ${res.trades.length}`} right={res.trades.length > 0 && <button className="btn-ghost text-[11px] py-0.5" onClick={() => downloadCsv(`backtest-${res.symbol}-${res.strategy}.csv`, res.trades)}>CSV</button>}>
             {res.trades.length ? <div className="max-h-72 overflow-y-auto"><table className="data"><thead><tr><th>Entry</th><th>Price</th><th>Exit</th><th>Price</th><th>Qty</th><th>P/L</th><th>Return</th></tr></thead><tbody>
               {res.trades.map((t, i) => <tr key={i}><td>{t.entry_date}</td><td className="num">{fmt.num(t.entry_price)}</td><td>{t.exit_date}</td><td className="num">{fmt.num(t.exit_price)}</td>
                 <td className="num">{t.quantity}</td><td className={`num ${toneClass(t.pnl)}`}>{fmt.num(t.pnl)}</td><td className={`num ${toneClass(t.return_pct)}`}>{t.return_pct.toFixed(2)}%</td></tr>)}
