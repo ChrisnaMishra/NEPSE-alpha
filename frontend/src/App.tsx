@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
-import { MARKETS, type Market } from "./api";
+import { AUTH_EVENT, MARKETS, api, type Market } from "./api";
 import { MarketProvider } from "./components/ui";
 import Overview from "./pages/Overview";
 import Markets from "./pages/Markets";
@@ -15,6 +15,9 @@ import Watchlist from "./pages/Watchlist";
 import Research from "./pages/Research";
 import Reports from "./pages/Reports";
 import SettingsPage from "./pages/Settings";
+import Login from "./pages/Login";
+
+interface AuthStatus { authenticated: boolean; username: string | null; user_exists: boolean }
 
 const NAV = [
   ["/", "Overview"], ["/markets", "Markets"], ["/scanner", "Stock Scanner"], ["/signals", "AI Signals"],
@@ -27,6 +30,22 @@ export default function App() {
   const [market, setMarket] = useState<Market>(() => (localStorage.getItem("market") as Market) || "NP");
   const [navOpen, setNavOpen] = useState(false);
   const choose = (m: Market) => { setMarket(m); localStorage.setItem("market", m); };
+  const [auth, setAuth] = useState<AuthStatus>();
+  const refreshAuth = useCallback(() => {
+    api.get<AuthStatus>("/auth/status").then(setAuth).catch(() => setAuth({ authenticated: false, username: null, user_exists: true }));
+  }, []);
+  useEffect(() => {
+    refreshAuth();
+    window.addEventListener(AUTH_EVENT, refreshAuth);
+    return () => window.removeEventListener(AUTH_EVENT, refreshAuth);
+  }, [refreshAuth]);
+  async function logout() {
+    await api.post("/auth/logout", {}).catch(() => undefined);
+    refreshAuth();
+  }
+
+  if (!auth) return <div className="p-6 text-ink-500">Loading…</div>;
+  if (!auth.authenticated) return <Login userExists={auth.user_exists} onLogin={refreshAuth} />;
   return (
     <MarketProvider value={{ market, setMarket: choose }}>
       <BrowserRouter>
@@ -58,6 +77,8 @@ export default function App() {
                 ))}
               </div>
               <div className="ml-auto text-[11px] text-ink-500 hidden sm:block">Educational analysis only. Not investment advice.</div>
+              <span className="text-[11px] text-ink-300">{auth.username}</span>
+              <button className="btn-ghost text-[11px] py-0.5" onClick={logout}>Sign out</button>
             </header>
             <main className="flex-1 overflow-y-auto p-4">
               <Routes>

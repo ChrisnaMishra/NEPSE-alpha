@@ -9,15 +9,20 @@ See the Quick start in the README. The database file `backend/hub.db` is created
 Copy-Item .env.example .env      # from the project root, then edit values
 ```
 
-### Apply migrations explicitly (optional for SQLite, required for PostgreSQL)
+### Apply migrations and create your login
 ```powershell
 cd backend
 alembic upgrade head
+python ..\scripts\create_user.py yourname
 ```
+The script asks for the password twice (min 10 characters) without echoing it.
 
 ## Option B: Docker Compose (PostgreSQL)
 
-Requires Docker Desktop (not installed on the original dev machine, so this path is untested).
+Requires Docker Desktop. The compose file itself has not been run yet (no Docker on the dev
+machine), but the same PostgreSQL migrations and test suite run in CI on every push.
+After `up`, create your login from the host with `DATABASE_URL` pointing at `localhost:5432`
+(same as the seeding step below): `python scripts/create_user.py yourname`.
 
 ```powershell
 Copy-Item .env.example .env     # set POSTGRES_PASSWORD

@@ -11,8 +11,14 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired when any call returns 401 so the app can show the login screen. */
+export const AUTH_EVENT = "hub:unauthorized";
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, init);
+  const headers = new Headers(init?.headers);
+  headers.set("X-Requested-With", "hub"); // CSRF header required by the API for writes
+  const res = await fetch(`/api${path}`, { ...init, headers, credentials: "same-origin" });
+  if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event(AUTH_EVENT));
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -38,7 +44,8 @@ export interface Snapshot {
   symbol: string; name: string; market: Market; sector: string | null; date: string; close: number;
   change_pct: number | null; volume: number | null; volume_ratio: number | null; rsi14: number | null;
   macd_hist: number | null; sma50: number | null; sma200: number | null; roc20: number | null; roc60: number | null;
-  volatility: number | null; trend: string; pe_ratio: number | null; market_cap: number | null;
+  volatility: number | null; trend: string; pe_ratio: number | null; pb_ratio: number | null; market_cap: number | null;
+  rs_vs_index: number | null;
   data_status: string; source: string;
 }
 

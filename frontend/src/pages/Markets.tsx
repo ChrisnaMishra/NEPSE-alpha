@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { api, type Instrument } from "../api";
 import { Card, ErrorBox, useAsync, useMarket } from "../components/ui";
+import { BulkImport, CorporateActions, FundamentalsImport, HolidayCalendar } from "../components/DataTools";
 
 interface Provider { market: string; provider: string; configured: boolean; note: string }
 const INDEX_NAMES: Record<string, string[]> = { NP: ["NEPSE"], IN: ["NIFTY 50", "SENSEX"], US: ["S&P 500", "NASDAQ Composite"] };
@@ -63,6 +64,10 @@ export default function Markets() {
           <ErrorBox error={err} />
         </form>
       </Card>
+      <BulkImport onDone={inst.reload} />
+      <FundamentalsImport />
+      <HolidayCalendar />
+      <CorporateActions />
       <Card title={`Instruments · ${market}`} className="lg:col-span-2">
         <table className="data"><thead><tr><th>Symbol</th><th>Name</th><th>Sector</th><th>Type</th></tr></thead><tbody>
           {(inst.data ?? []).map((i) => <tr key={i.id}><td>{i.symbol}</td><td>{i.name}</td><td>{i.sector ?? "—"}</td><td>{i.is_index ? "Index" : "Stock"}</td></tr>)}

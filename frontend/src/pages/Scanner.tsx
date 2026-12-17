@@ -5,7 +5,7 @@ import { Card, Empty, ErrorBox, StatusBadge, toneClass, useAsync, useMarket } fr
 const NUM_FIELDS: [string, string][] = [
   ["min_price", "Min price"], ["max_price", "Max price"], ["min_change", "Min day chg (0.01=1%)"], ["min_volume", "Min volume"],
   ["min_rsi", "Min RSI"], ["max_rsi", "Max RSI"], ["max_volatility", "Max ann. vol (0.3=30%)"], ["min_rs", "Min 20d return"],
-  ["max_pe", "Max P/E"], ["min_market_cap", "Min market cap"],
+  ["max_pe", "Max P/E"], ["min_market_cap", "Min market cap"], ["min_rs_index", "Min RS vs index (60d)"],
 ];
 
 export default function Scanner() {
@@ -42,7 +42,7 @@ export default function Scanner() {
       <Card title={`Results · ${res.data?.length ?? 0}`}>
         {res.data?.length ? (
           <div className="overflow-x-auto"><table className="data"><thead><tr>
-            {["Symbol", "Name", "Sector", "Close", "Chg", "Volume", "Vol x", "RSI", "MACD h", "20d", "60d", "Ann vol", "Trend", "P/E", "Data", "As of"].map((h) => <th key={h}>{h}</th>)}
+            {["Symbol", "Name", "Sector", "Close", "Chg", "Volume", "Vol x", "RSI", "MACD h", "20d", "60d", "RS vs idx", "Ann vol", "Trend", "P/E", "Data", "As of"].map((h) => <th key={h}>{h}</th>)}
           </tr></thead><tbody>
             {res.data.map((r) => (
               <tr key={r.symbol}>
@@ -50,7 +50,7 @@ export default function Scanner() {
                 <td className="num">{fmt.num(r.close)}</td><td className={`num ${toneClass(r.change_pct)}`}>{fmt.pct(r.change_pct)}</td>
                 <td className="num">{fmt.num(r.volume, 0)}</td><td className="num">{fmt.num(r.volume_ratio)}</td>
                 <td className="num">{fmt.num(r.rsi14, 1)}</td><td className={`num ${toneClass(r.macd_hist)}`}>{fmt.num(r.macd_hist, 3)}</td>
-                <td className={`num ${toneClass(r.roc20)}`}>{fmt.pct(r.roc20, 1)}</td><td className={`num ${toneClass(r.roc60)}`}>{fmt.pct(r.roc60, 1)}</td>
+                <td className={`num ${toneClass(r.roc20)}`}>{fmt.pct(r.roc20, 1)}</td><td className={`num ${toneClass(r.roc60)}`}>{fmt.pct(r.roc60, 1)}</td><td className={`num ${toneClass(r.rs_vs_index)}`}>{fmt.pct(r.rs_vs_index, 1)}</td>
                 <td className="num">{fmt.pct(r.volatility, 0)}</td><td>{r.trend}</td><td className="num">{fmt.num(r.pe_ratio, 1)}</td>
                 <td><StatusBadge status={r.data_status} /></td><td className="text-ink-500">{r.date}</td>
               </tr>

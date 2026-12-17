@@ -1,5 +1,6 @@
 import { api } from "../api";
 import { Card, ErrorBox, useAsync } from "../components/ui";
+import { AlphaRefresh } from "../components/AlphaRefresh";
 
 export default function SettingsPage() {
   const h = useAsync(() => api.get<{ status: string; app: string; real_trading_enabled: boolean }>("/health"), []);
@@ -21,6 +22,7 @@ export default function SettingsPage() {
           {(r.data?.providers ?? []).map((p, i) => <li key={i}>{p.market} · {p.provider}: {p.configured ? "ready" : "not configured"}</li>)}
         </ul>
       </Card>
+      <AlphaRefresh configured={!!r.data?.providers.find((p) => p.provider === "alpha_vantage")?.configured} />
     </div>
   );
 }

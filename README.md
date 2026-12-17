@@ -11,9 +11,13 @@ backtesting, **paper trading** and portfolio tracking.
 | Area | Status |
 |---|---|
 | FastAPI backend + health checks (`/api/health`, `/api/health/ready`) | Working |
-| SQLite (default) / PostgreSQL (docker-compose) + Alembic migrations | Working (Postgres path not yet run, see status) |
+| Login (scrypt hashes, HttpOnly session cookie, CSRF header, lockout) | Working |
+| SQLite (default) / PostgreSQL + Alembic migrations | Working; PostgreSQL tested in CI |
 | CSV import for any market, with dedupe and data-quality checks | Working |
-| Alpha Vantage adapter (US) | Written, **not verified live** (no key) |
+| Bulk import: NSE bhavcopy (UDiFF + legacy), NEPSE price export, generic multi-symbol | Working (real exchange files not yet tried) |
+| Fundamentals CSV import, holiday calendars, split/bonus adjustment | Working |
+| Relative strength vs the market index in the scanner | Working (needs index CSV) |
+| Alpha Vantage adapter (US) + EOD refresh | Tested with mocked responses; **not verified live** (no key) |
 | Indicators: SMA, EMA, RSI, MACD, Bollinger, ATR, volatility | Working, tested against hand calculations |
 | Stock scanner (price, change, volume, RSI, MACD, MAs, RS, trend, volatility, P/E, market cap) | Working |
 | Signal engine (entry/stop/targets/R:R/scores/invalidations, data-quality gate) | Working (rule-based; no ML yet) |
@@ -23,7 +27,7 @@ backtesting, **paper trading** and portfolio tracking.
 | Portfolio tracking, sector exposure, volatility, VaR | Working |
 | Local research assistant (answers only from stored data) | Working |
 | React dashboard (13 sections) | Working; Reports is a placeholder |
-| Auth, ML models, Qlib/FinRL/TradingAgents, live data feeds | **Not built yet**, see `docs/DEVELOPMENT_ROADMAP.md` |
+| ML models, Qlib/FinRL/TradingAgents, live data feeds, reports | **Not built yet**, see `docs/DEVELOPMENT_ROADMAP.md` |
 
 Full status: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
@@ -37,6 +41,8 @@ cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
+alembic upgrade head                      # create/upgrade the database
+python ..\scripts\create_user.py yourname   # one-time: create your login (asks for a password)
 python ..\scripts\seed_demo.py            # optional: SIMULATED demo data (DEMO-* symbols)
 uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
@@ -48,7 +54,7 @@ npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The API docs are at http://127.0.0.1:8000/docs.
+Open http://127.0.0.1:5173 and sign in. The API docs are at http://127.0.0.1:8000/docs.
 
 macOS/Linux: use `source .venv/bin/activate` and `python ../scripts/seed_demo.py`.
 
@@ -63,7 +69,8 @@ cd ..\frontend; npx tsc -b; npx vitest run
 
 No free, authorised live API exists for NEPSE or NSE/BSE, so the app imports CSV files.
 Go to **Markets → Import CSV** and upload a file with `date,open,high,low,close,volume`
-columns (see `data/samples/sample_ohlcv.csv`). Index data (NEPSE, NIFTY 50, SENSEX,
+columns (see `data/samples/sample_ohlcv.csv`), or use **Bulk import** for a daily NSE bhavcopy
+or a NEPSE price export that holds many symbols. Index data (NEPSE, NIFTY 50, SENSEX,
 S&P 500, NASDAQ) is imported the same way with the *Index* option.
 See [docs/MARKET_DATA_SOURCES.md](docs/MARKET_DATA_SOURCES.md).
 

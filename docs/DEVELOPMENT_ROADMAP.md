@@ -7,14 +7,19 @@ Backend, DB + migrations, CSV/simulated/Alpha Vantage providers, data quality, i
 scanner, rule-based signals, analyst team, backtester, paper trading, portfolio, local assistant,
 React dashboard, tests, CI, Docker files, docs.
 
-## Phase 2: Real data and safety (next)
-1. Run the Postgres/docker-compose path end to end and add it to CI as a service.
-2. Authentication: local single-user login (argon2 password hash, HTTP-only session cookie), CSRF.
-3. Holiday calendar CSV loader per exchange; corporate-action (split/bonus) adjustment.
-4. Verify Alpha Vantage live with a free key; scheduled EOD refresh job.
-5. Bulk CSV import (a folder of files / NEPSE floorsheet / NSE bhavcopy converter).
-6. Fundamentals import (CSV) feeding the fundamental score.
-7. Benchmark-relative strength using imported index data.
+## Phase 2: Real data and safety ✅ (session 2)
+1. ✅ PostgreSQL migrations + full test suite in CI. ⏳ docker-compose itself not yet run (no Docker).
+2. ✅ Single-user login (scrypt, HttpOnly session cookie, CSRF header, lockout).
+3. ✅ Holiday calendar CSV import; split/bonus price adjustment. ⏳ Rights issues, dividends.
+4. ✅ Alpha Vantage refresh service, UI and schedulable script. ⏳ Live verification needs a key.
+5. ✅ Bulk import: NSE bhavcopy (UDiFF, legacy), NEPSE price export, generic. ⏳ Try with real files.
+6. ✅ Fundamentals CSV import feeding fundamental score and scanner.
+7. ✅ Relative strength vs the market's primary index in the scanner.
+
+### Phase 2 leftovers
+* Run `docker compose up` end to end once Docker is installed.
+* Verify NEPSE/NSE layouts against real downloaded files; adjust column aliases.
+* Password change endpoint/UI; audit log of logins and paper orders.
 
 ## Phase 3: Quant and ML
 1. Feature store from stored bars; walk-forward split utility with purge/embargo.

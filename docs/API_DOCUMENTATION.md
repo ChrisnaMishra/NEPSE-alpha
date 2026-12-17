@@ -3,9 +3,15 @@
 Interactive OpenAPI docs: http://127.0.0.1:8000/docs (generated from the code, always current).
 All routes are under `/api`. Market codes: `NP`, `IN`, `US`.
 
+**Auth:** everything except `/health`, `/health/ready` and `/auth/*` needs the session cookie from
+`POST /auth/login`. Every non-GET request must send `X-Requested-With: hub`.
+
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/health` | Liveness; also reports `real_trading_enabled: false` |
+| GET | `/auth/status` | `{authenticated, username, user_exists}` |
+| POST | `/auth/login` `{username,password}` | Sets session cookie; 401 bad credentials, 429 locked |
+| POST | `/auth/logout` | Ends the session |
 | GET | `/health/ready` | DB connectivity + provider status |
 | GET | `/markets` | Session status per market, index snapshots (or `no_data`) |
 | GET | `/providers` | Data provider configuration |
@@ -26,10 +32,19 @@ All routes are under `/api`. Market codes: `NP`, `IN`, `US`.
 | POST / DELETE | `/portfolio/holdings`, `/portfolio/holdings/{id}` | Manage holdings |
 | GET / POST / DELETE | `/watchlist`, `/watchlist/{id}` | Manage watchlist |
 | POST | `/assistant/ask` | Local assistant (stored data only) |
+| POST | `/import/bulk` (multipart: market, layout, file) | Multi-symbol import (`auto`, `generic`, `nse_udiff`, `nse_legacy`, `nepse_price`) |
+| POST | `/import/fundamentals` (multipart: market, source, file) | Update P/E, P/B, market cap, sector |
+| GET / POST / DELETE | `/holidays/{market}`, `/holidays/{market}/import`, `/holidays/{market}/{id}` | Holiday calendar |
+| GET | `/corporate-actions/{market}/{symbol}` | Recorded splits/bonuses |
+| POST / DELETE | `/corporate-actions`, `/corporate-actions/{id}` | Add (`value`: split ratio or bonus %) / remove |
+| POST | `/providers/alpha-vantage/refresh` `{symbols:[...]}` | US EOD refresh (needs key, max 25) |
 
 Example:
 ```powershell
-Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/backtest -ContentType application/json `
+$h = @{ 'X-Requested-With' = 'hub' }
+$cred = @{ username = 'yourname'; password = (Read-Host 'Password') } | ConvertTo-Json
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/auth/login -Headers $h -ContentType application/json -Body $cred -SessionVariable s
+Invoke-RestMethod -Method Post http://127.0.0.1:8000/api/backtest -WebSession $s -Headers $h -ContentType application/json `
   -Body '{"market":"US","symbol":"DEMO-USTECH","strategy":"sma_crossover","initial_capital":100000}'
 ```
 Errors return `{"detail": "..."}` with 404 (unknown symbol), 409 (duplicate), 413 (upload too large),

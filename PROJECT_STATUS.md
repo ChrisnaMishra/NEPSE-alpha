@@ -1,49 +1,52 @@
 # Project status
 
-_Last updated: 2026-12-17 (session 1)_
+_Last updated: 2026-12-17 (session 2: Phase 2)_
 
-## Repository
 Private GitHub repo: https://github.com/ChrisnaMishra/ai-trading-intelligence-hub
-(created from scratch; no earlier trading-hub repo existed on the account).
+CI (GitHub Actions) runs on every push: backend on SQLite, backend on **PostgreSQL**
+(migrations up/down + full test suite), frontend typecheck/tests/build, dependency audits.
 
 ## Completed and tested
 | Module | Evidence |
 |---|---|
 | Backend app, config, health/readiness | `tests/test_api.py::test_health` |
-| DB models + Alembic migration 0001 | `tests/test_migrations.py` (upgrade/downgrade on SQLite) |
-| CSV import, dedupe, re-import upsert | `test_import_and_reimport_no_duplicates`, `test_normalise_dedupes_and_sorts` |
-| Data quality checks | `test_quality_detects_bad_rows` |
-| NEPSE Sun-Thu calendar | `test_nepse_calendar_sunday_to_thursday` |
-| Indicators (hand-calculated) | `tests/test_indicators.py` (SMA, EMA, RSI, MACD, Bollinger, ATR, causality) |
-| Fee models (hand-calculated) | `tests/test_fees_risk.py` |
-| Position sizing, max drawdown | `tests/test_fees_risk.py` |
+| Login, sessions, CSRF, lockout | `tests/test_auth.py`; browser sign-in/sign-out checked |
+| DB models + Alembic migrations 0001-0002 | `tests/test_migrations.py`; CI PostgreSQL job |
+| CSV import, dedupe, re-import upsert | `tests/test_api.py`, `test_signals_quality.py` |
+| Bulk import (generic, NSE UDiFF/legacy detection, EQ filter) | `tests/test_phase2.py` |
+| Fundamentals import → fundamental score / scanner | `test_fundamentals_import_feeds_signal` (hand-checked score 80) |
+| Holiday calendars | `test_holiday_import_affects_calendar` |
+| Split/bonus adjustment | `test_adjustment_hand_example`, `test_bonus_factor_and_stacking`, API test; browser checked |
+| Relative strength vs index | `test_relative_strength_vs_index` (hand-checked +10%) |
+| Alpha Vantage parsing + refresh + quota stop | mocked HTTP tests |
+| Data quality checks, NEPSE Sun-Thu calendar | `tests/test_signals_quality.py` |
+| Indicators (hand-calculated) | `tests/test_indicators.py` |
+| Fee models, position sizing, drawdown | `tests/test_fees_risk.py` |
 | Signal engine + data gate | `tests/test_signals_quality.py` |
 | Scanner, analyst team, assistant | `tests/test_api.py` |
 | Backtester (hand example, costs, no look-ahead) | `tests/test_backtest.py` |
 | Paper trading (fees, P/L, lot, stale, no shorting) | `tests/test_api.py` |
 | Portfolio valuation + risk, watchlist | `tests/test_api.py` |
 | Frontend typecheck, unit tests, production build | `tsc -b`, `vitest`, `vite build` |
-| Dashboard in browser | Manually verified: overview, paper order, backtest, chart; no console errors |
-| GitHub Actions CI (lint, tests, audits, build) | Runs on every push to `main` |
-| Dependency audit | `pip-audit`: none found; `npm audit`: 0 vulnerabilities |
+| Dependency audit | `pip-audit` and `npm audit` clean at last run |
 
-Totals: **40 backend tests passed, 0 failed; 2 frontend tests passed.**
+Totals: **60 backend tests passed, 0 failed (SQLite locally, PostgreSQL in CI); 2 frontend tests passed.**
 
 ## Not done / known limitations
-* Authentication: not implemented (localhost-only use until Phase 2).
-* PostgreSQL + docker-compose: files written, **not run** (Docker not installed on dev machine).
-* Alpha Vantage adapter: **not verified live** (no API key).
-* No ML model, no Qlib/FinRL/TradingAgents integration (see docs/AI_MODELS.md).
-* No live/delayed data for any market; NEPSE and NSE/BSE rely on CSV import.
-* Holiday calendars and corporate-action adjustment: not implemented.
-* NEPSE capital gains tax not applied in P/L.
+* docker-compose stack not run end to end (Docker not installed locally).
+* Alpha Vantage not verified live (no API key).
+* NEPSE / NSE bulk layouts tested with constructed samples, not real downloaded files.
+* No ML model; no Qlib/FinRL/TradingAgents (see docs/AI_MODELS.md).
+* No live/delayed data for any market.
+* Rights issues and dividends not adjusted; NEPSE capital gains tax not applied.
+* Single user only; no password-change UI; no audit log.
 * Reports page is a placeholder.
-* Fee schedules are configurable defaults and must be verified against current broker rates.
+* Fee schedules are defaults to verify against current broker rates.
 
 ## Credentials / access needed
 * Optional: free Alpha Vantage key (`ALPHA_VANTAGE_API_KEY`).
-* Real historical CSVs for NEPSE / NSE / BSE (and index CSVs).
-* Docker Desktop installed, if you want the PostgreSQL stack.
+* Real historical CSVs / bhavcopy files for NEPSE, NSE, BSE and index data.
+* Docker Desktop, if you want the containerised stack.
 
 ## Next tasks
-See docs/DEVELOPMENT_ROADMAP.md, Phase 2.
+Phase 2 leftovers, then Phase 3 (quant and ML). See docs/DEVELOPMENT_ROADMAP.md.
