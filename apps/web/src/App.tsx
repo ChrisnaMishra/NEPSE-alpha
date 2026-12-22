@@ -135,7 +135,7 @@ export default function App() {
               <b>Practice prices.</b> The DEMO stocks, their prices and signals are made up, not real NEPSE data. Not investment advice.
             </div>}
             {auth.demo && <div role="note" className="border-b border-warn/40 bg-warn/10 text-amber-200 px-3 py-1.5 text-xs">
-              <b>Public demo.</b> The stocks and prices are made up, not real NEPSE data. View only. Not investment advice.
+              <b>Public demo.</b> The company list is real, but the DEMO stocks, their prices and signals are made up. View only. Not investment advice.
             </div>}
             <main className="flex-1 overflow-y-auto p-2 pb-20 sm:p-4 sm:pb-4">
               <Routes>
