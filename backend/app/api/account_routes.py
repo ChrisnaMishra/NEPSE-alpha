@@ -48,7 +48,7 @@ class SettingsPatch(BaseModel):
 
 
 def _settings(s: UserSettings) -> dict:
-    name = BROKERS[s.broker_number][0] if s.broker_number in BROKERS else None
+    name = BROKERS[s.broker_number] if s.broker_number in BROKERS else None
     return {"broker": {"number": s.broker_number, "name": name, "tms_url": tms_url(s.broker_number)} if name else None,
             "notify_browser": bool(s.notify_browser), "notify_kinds": s.notify_kinds,
             "quiet_start": s.quiet_start, "quiet_end": s.quiet_end, "email": s.email}
