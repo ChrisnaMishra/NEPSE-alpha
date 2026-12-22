@@ -512,13 +512,24 @@ class PortfolioBacktestRequest(BaseModel):
 
 @router.post("/backtest/portfolio")
 def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_db)):
+    if req.start and req.end and req.start > req.end:
+        raise HTTPException(422, "Backtest start date must be on or before end date")
     q = select(Instrument).where(Instrument.market == req.market, Instrument.is_index == 0)
     wanted = {s.upper() for s in req.symbols}
     frames = {}
+    quality_failures = []
     for inst in db.scalars(q):
         if wanted and inst.symbol not in wanted:
             continue
-        df = load_bars(db, inst)
+        source_df = load_bars(db, inst)
+        quality = assess(source_df, req.market, stale_after_days=settings.stale_after_days)
+        if quality["status"] == "fail":
+            quality_failures.append(f"{inst.symbol}: {'; '.join(quality['issues'])}")
+            continue
+        if quality["stale"]:
+            quality_failures.append(f"{inst.symbol}: stale data ({quality['last_date']})")
+            continue
+        df = source_df
         if req.start:
             df = df[df["date"] >= req.start]
         if req.end:
@@ -526,6 +537,8 @@ def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_
         frames[inst.symbol] = df
         if len(frames) >= 50:
             break
+    if quality_failures:
+        raise HTTPException(422, "Portfolio backtest blocked by market-data quality checks: " + " | ".join(quality_failures[:10]))
     missing = sorted(wanted - set(frames))
     if missing:
         raise HTTPException(404, f"Not found in {req.market}: {', '.join(missing)}")
