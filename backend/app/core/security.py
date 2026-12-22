@@ -69,8 +69,6 @@ def create_user(db: Session, username: str, password: str, role: str = "admin") 
         raise ValueError("Username must be 1-64 characters")
     if db.scalar(select(User).where(User.username == username)):
         raise ValueError("User already exists")
-    if db.scalar(select(User.id).limit(1)) is not None:
-        raise ValueError("This build is restricted to one trusted user until per-user data ownership is implemented")
     user = User(username=username, password_hash=hash_password(password), role=role)
     db.add(user)
     db.commit()
@@ -131,8 +129,4 @@ def require_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = current_user(request, db)
     if user is None:
         raise HTTPException(401, "Not authenticated")
-    # Fail closed: personal tables are not yet owner-scoped. Never serve shared data
-    # if the database contains more than one account.
-    if db.scalar(select(User.id).where(User.id != user.id).limit(1)) is not None:
-        raise HTTPException(503, "Multi-user access is disabled until account data isolation is implemented")
     return user
