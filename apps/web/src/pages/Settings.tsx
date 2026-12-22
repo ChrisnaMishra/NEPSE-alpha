@@ -23,7 +23,7 @@ export default function SettingsPage() {
           <tr><td>LLM provider</td><td>None (local deterministic analysis)</td></tr>
         </tbody></table>
       </Card>
-      <Card title="Change password">
+      <Card className="edit-only" title="Change password">
         <form className="grid gap-2" onSubmit={async (event) => {
           event.preventDefault();
           setPasswordMessage("");
@@ -58,7 +58,7 @@ export default function SettingsPage() {
           </button>
         </form>
       </Card>
-      <Card title="Configuration">
+      <Card className="edit-only" title="Configuration">
         <p className="text-ink-300 text-xs">Settings are read from the <code>.env</code> file in the project root (copy <code>.env.example</code>). API keys are never shown or stored in the browser.</p>
         <ul className="list-disc ml-5 mt-2 text-xs text-ink-300">
           {(r.data?.providers ?? []).map((p, i) => <li key={i}>{p.market} · {p.provider}: {p.configured ? "ready" : "not configured"}</li>)}

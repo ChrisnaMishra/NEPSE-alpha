@@ -22,7 +22,7 @@ def test_short_password_rejected():
 def test_protected_routes_need_login(anon_client):
     assert anon_client.get("/api/health").status_code == 200
     assert anon_client.get("/api/markets").status_code == 401
-    assert anon_client.get("/api/auth/status").json() == {"authenticated": False, "username": None, "user_exists": True}
+    assert anon_client.get("/api/auth/status").json() == {"authenticated": False, "username": None, "user_exists": True, "demo": False}
 
 
 def test_login_logout_cycle(anon_client):

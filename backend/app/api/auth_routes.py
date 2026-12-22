@@ -47,7 +47,8 @@ class LoginRequest(BaseModel):
 def auth_status(request: Request, db: Session = Depends(get_db)):
     user = current_user(request, db)
     return {"authenticated": user is not None, "username": user.username if user else None,
-            "user_exists": (db.scalar(select(func.count(User.id))) or 0) > 0}
+            "user_exists": (db.scalar(select(func.count(User.id))) or 0) > 0,
+            "demo": settings.demo_mode}
 
 
 @public.post("/auth/login")

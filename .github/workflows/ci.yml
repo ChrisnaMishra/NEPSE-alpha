@@ -37,6 +37,29 @@ jobs:
         run: alembic upgrade head && alembic downgrade base && alembic upgrade head
       - name: Test suite on PostgreSQL
         run: pytest -q
+  demo-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Files that must never enter the image
+        run: echo secret > .env && echo secret > backend/hub.db && echo secret > backend/app/private.db
+      - run: docker build -f infrastructure/demo.Dockerfile -t demo .
+      - name: Start with the memory of a small free host
+        run: docker run -d --name demo --memory 512m --memory-swap 512m -e PORT=10000 -p 10000:10000 demo
+      - name: Check pages, demo data and that writes are refused
+        run: |
+          for i in $(seq 60); do curl -fs localhost:10000/api/health && break; sleep 2; done
+          curl -fs localhost:10000/scanner | grep -q '<div id="root">'
+          curl -fs localhost:10000/api/auth/status | grep -q '"demo":true'
+          curl -fs localhost:10000/api/signals | grep -q DEMO-NPBANK
+          curl -fs -X POST localhost:10000/api/backtest/portfolio -H 'X-Requested-With: hub' -H 'Content-Type: application/json' \
+            -d '{"market":"NP","strategy":"sma_crossover"}' | grep -q final_equity
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:10000/api/watchlist -H 'X-Requested-With: hub' -d '{}')" = 403
+          test -z "$(docker exec demo find /app \( -name '*.db' -o -name '.env*' \))"
+          test "$(docker exec demo id -u)" != 0
+          docker stats --no-stream demo
+      - if: failure()
+        run: docker logs demo
   frontend:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/web } }

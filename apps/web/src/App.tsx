@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
-import { AUTH_EVENT, MARKETS, api, type Market } from "./api";
+import { ApiError, AUTH_EVENT, MARKETS, api, type Market } from "./api";
 import { MarketProvider } from "./components/ui";
 import Overview from "./pages/Overview";
 import Markets from "./pages/Markets";
@@ -18,7 +18,7 @@ import Alerts from "./pages/Alerts";
 import SettingsPage from "./pages/Settings";
 import Login from "./pages/Login";
 
-interface AuthStatus { authenticated: boolean; username: string | null; user_exists: boolean }
+interface AuthStatus { authenticated: boolean; username: string | null; user_exists: boolean; demo?: boolean }
 
 function AlertBell() {
   const [unread, setUnread] = useState(0);
@@ -48,9 +48,16 @@ export default function App() {
   const [navOpen, setNavOpen] = useState(false);
   const choose = (m: Market) => { setMarket(m); localStorage.setItem("market", m); };
   const [auth, setAuth] = useState<AuthStatus>();
+  const [unreachable, setUnreachable] = useState<string>();
   const refreshAuth = useCallback(() => {
-    api.get<AuthStatus>("/auth/status").then(setAuth).catch(() => setAuth({ authenticated: false, username: null, user_exists: true }));
+    api.get<AuthStatus>("/auth/status").then((status) => { setAuth(status); setUnreachable(undefined); })
+      .catch((x) => setUnreachable(x instanceof ApiError && x.status === 429 ? x.message : "The server can't be reached. It may still be starting."));
   }, []);
+  useEffect(() => {
+    if (auth || !unreachable) return;
+    const t = window.setInterval(refreshAuth, 4000);
+    return () => window.clearInterval(t);
+  }, [auth, unreachable, refreshAuth]);
   useEffect(() => {
     refreshAuth();
     window.addEventListener(AUTH_EVENT, refreshAuth);
@@ -61,12 +68,12 @@ export default function App() {
     refreshAuth();
   }
 
-  if (!auth) return <div className="p-6 text-ink-500">Loading…</div>;
+  if (!auth) return <div role="status" className="p-6 text-ink-300">{unreachable ? `${unreachable} Trying again…` : "Loading…"}</div>;
   if (!auth.authenticated) return <Login userExists={auth.user_exists} onLogin={refreshAuth} />;
   return (
     <MarketProvider value={{ market, setMarket: choose }}>
       <BrowserRouter>
-        <div className="flex h-full">
+        <div className={`flex h-full ${auth.demo ? "view-only" : ""}`}>
           {navOpen && <div className="md:hidden fixed inset-0 z-10 bg-black/60" onClick={() => setNavOpen(false)} aria-hidden />}
           <aside className={`${navOpen ? "flex" : "hidden"} md:flex fixed md:static z-20 inset-y-0 left-0 w-52 shrink-0 flex-col bg-ink-900 border-r border-ink-800`}>
             <div className="px-4 py-3 border-b border-ink-800">
@@ -96,9 +103,16 @@ export default function App() {
               </div>
               <div className="ml-auto text-[11px] text-ink-500 hidden lg:block">Educational analysis only. Not investment advice.</div>
               <AlertBell />
-              <span className="text-[11px] text-ink-300 hidden sm:inline">{auth.username}</span>
-              <button className="btn-ghost text-[11px] py-0.5" onClick={logout}>Sign out</button>
+              {auth.demo ? (
+                <a className="btn-ghost text-[11px] py-0.5" href="https://github.com/ChrisnaMishra/NEPSE-alpha" target="_blank" rel="noopener">GitHub</a>
+              ) : (<>
+                <span className="text-[11px] text-ink-300 hidden sm:inline">{auth.username}</span>
+                <button className="btn-ghost text-[11px] py-0.5" onClick={logout}>Sign out</button>
+              </>)}
             </header>
+            {auth.demo && <div role="note" className="border-b border-warn/40 bg-warn/10 text-amber-200 px-3 py-1.5 text-xs">
+              <b>Public demo.</b> The stocks and prices are made up, not real NEPSE data. View only. Not investment advice.
+            </div>}
             <main className="flex-1 overflow-y-auto p-2 pb-20 sm:p-4 sm:pb-4">
               <Routes>
                 <Route path="/" element={<Overview />} />

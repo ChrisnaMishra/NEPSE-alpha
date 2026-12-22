@@ -88,7 +88,7 @@ See [docs/MARKET_DATA_SOURCES.md](docs/MARKET_DATA_SOURCES.md).
 
 ## Documentation
 
-[Installation](docs/INSTALLATION.md) · [Architecture](docs/ARCHITECTURE.md) ·
+[Installation](docs/INSTALLATION.md) · [Public demo](docs/PUBLIC_DEMO.md) · [Architecture](docs/ARCHITECTURE.md) ·
 [API](docs/API_DOCUMENTATION.md) · [Data sources](docs/MARKET_DATA_SOURCES.md) ·
 [AI models](docs/AI_MODELS.md) · [Backtesting](docs/BACKTESTING_GUIDE.md) ·
 [Paper trading](docs/PAPER_TRADING_GUIDE.md) · [Security](docs/SECURITY.md) ·

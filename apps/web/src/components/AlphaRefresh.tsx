@@ -15,7 +15,7 @@ export function AlphaRefresh({ configured }: { configured: boolean }) {
     catch (x) { setErr(x); } finally { setBusy(false); }
   }
   return (
-    <Card title="US end-of-day refresh (Alpha Vantage)">
+    <Card className="edit-only" title="US end-of-day refresh (Alpha Vantage)">
       {!configured && <p className="text-xs text-warn mb-2">Not configured: add a free ALPHA_VANTAGE_API_KEY to .env and restart the backend.</p>}
       <div className="flex gap-2"><input className="input flex-1" placeholder="IBM, MSFT (max 25)" value={symbols} onChange={(e) => setSymbols(e.target.value)} />
         <button className="btn" disabled={!configured || busy || !symbols.trim()} onClick={run}>{busy ? "Fetching…" : "Refresh"}</button></div>

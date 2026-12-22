@@ -52,7 +52,7 @@ export default function Paper() {
           <Stat label="Fees paid" value={fmt.num(acct.fees_paid)} />
         </div>
       </Card>
-      <Card title="Order ticket">
+      <Card className="edit-only" title="Order ticket">
         <div className="flex flex-wrap gap-2 items-end">
           <label className="field">Symbol<SymbolPicker value={sym} onChange={setSym} /></label>
           <label className="field">Side<select className="input" value={side} onChange={(e) => setSide(e.target.value as "BUY" | "SELL")}><option>BUY</option><option>SELL</option></select></label>

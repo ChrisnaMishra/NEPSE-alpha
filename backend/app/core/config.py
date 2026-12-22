@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,15 +33,26 @@ def _csv(value: str) -> list[str]:
     return [v.strip() for v in value.split(",") if v.strip()]
 
 
+def _flag(name: str) -> bool:
+    return os.getenv(name, "false").strip().lower() == "true"
+
+
+def _database_url() -> str:
+    if _flag("DEMO_MODE"):
+        # Always a new throwaway database: a public demo must never open a real one, whatever DATABASE_URL says.
+        return f"sqlite:///{(Path(tempfile.mkdtemp(prefix='nepse-alpha-demo-')) / 'demo.db').as_posix()}"
+    return os.getenv("DATABASE_URL") or f"sqlite:///{(BACKEND_DIR / 'hub.db').as_posix()}"
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str = "NEPSE Alpha"
     environment: str = field(default_factory=lambda: os.getenv("APP_ENV", "development"))
-    database_url: str = field(
-        default_factory=lambda: os.getenv(
-            "DATABASE_URL", f"sqlite:///{(BACKEND_DIR / 'hub.db').as_posix()}"
-        )
-    )
+    # Public view-only demo with simulated data (see app/demo.py).
+    demo_mode: bool = field(default_factory=lambda: _flag("DEMO_MODE"))
+    # Folder with the built dashboard, to serve it from this process. Empty = API only.
+    static_dir: str = field(default_factory=lambda: os.getenv("STATIC_DIR", ""))
+    database_url: str = field(default_factory=_database_url)
     cors_origins: list[str] = field(
         default_factory=lambda: _csv(os.getenv("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"))
     )

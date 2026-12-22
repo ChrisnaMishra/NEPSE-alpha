@@ -24,7 +24,7 @@ export function BulkImport({ onDone }: { onDone: () => void }) {
     u.run(() => api.upload("/import/bulk", form)).then(onDone);
   }
   return (
-    <Card title={`Bulk import (many symbols in one file) · ${market}`}>
+    <Card className="edit-only" title={`Bulk import (many symbols in one file) · ${market}`}>
       <form onSubmit={submit} className="grid gap-2">
         <div className="grid grid-cols-2 gap-2">
           <label className="field">Layout<select name="layout" className="input">
@@ -52,7 +52,7 @@ export function FundamentalsImport() {
     u.run(() => api.upload("/import/fundamentals", form));
   }
   return (
-    <Card title={`Fundamentals import · ${market}`}>
+    <Card className="edit-only" title={`Fundamentals import · ${market}`}>
       <form onSubmit={submit} className="grid gap-2">
         <div className="grid grid-cols-2 gap-2">
           <label className="field">Source (where the numbers came from)<input name="source" required maxLength={100} className="input" placeholder="e.g. company annual report FY2025" /></label>
@@ -77,7 +77,7 @@ export function HolidayCalendar() {
     u.run(() => api.upload(`/holidays/${market}/import`, form)).then(list.reload);
   }
   return (
-    <Card title={`Holiday calendar · ${market}`}>
+    <Card className="edit-only" title={`Holiday calendar · ${market}`}>
       <form onSubmit={submit} className="flex flex-wrap gap-2 items-end mb-2">
         <label className="field">CSV (date,description)<input name="file" type="file" accept=".csv,text/csv" required className="input" /></label>
         <button className="btn" disabled={u.busy}>Import</button>
@@ -108,7 +108,7 @@ export function CorporateActions() {
     } catch (x) { setErr(x); }
   }
   return (
-    <Card title={`Corporate actions (price adjustment) · ${market}`}>
+    <Card className="edit-only" title={`Corporate actions (price adjustment) · ${market}`}>
       <div className="flex flex-wrap gap-2 items-end">
         <label className="field">Symbol<SymbolPicker value={sym} onChange={setSym} /></label>
         <label className="field">Ex-date<input className="input" type="date" value={f.ex_date} onChange={(e) => setF({ ...f, ex_date: e.target.value })} /></label>

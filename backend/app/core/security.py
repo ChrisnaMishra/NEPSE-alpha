@@ -21,6 +21,7 @@ from app.database.session import get_db
 from app.models import AuthSession, User
 
 COOKIE_NAME = "hub_session"
+DEMO_USERNAME = "demo"
 CSRF_HEADER = "X-Requested-With"
 CSRF_VALUE = "hub"
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -110,6 +111,8 @@ def end_session(db: Session, token: str | None) -> None:
 
 
 def current_user(request: Request, db: Session) -> User | None:
+    if settings.demo_mode:
+        return db.scalar(select(User).where(User.username == DEMO_USERNAME))
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         return None

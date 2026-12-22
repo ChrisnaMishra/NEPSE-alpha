@@ -37,7 +37,7 @@ export default function Overview() {
   return (
     <div className="space-y-3">
       {anySimulated && (
-        <div className="border border-warn/40 bg-warn/10 text-amber-200 rounded px-3 py-2 text-xs">
+        <div className="edit-only border border-warn/40 bg-warn/10 text-amber-200 rounded px-3 py-2 text-xs">
           Showing <b>SIMULATED</b> demo data (symbols prefixed DEMO-). These are not real prices. Import real CSV data on the Markets page.
         </div>
       )}
