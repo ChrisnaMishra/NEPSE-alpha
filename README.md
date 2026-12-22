@@ -1,4 +1,4 @@
-# AI Trading Intelligence Hub
+# NEPSE Alpha
 
 Multi-market (NEPSE · NSE/BSE · NYSE/NASDAQ) market analysis, screening, signals,
 backtesting, **paper trading** and portfolio tracking.

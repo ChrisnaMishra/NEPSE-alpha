@@ -34,7 +34,7 @@ def _csv(value: str) -> list[str]:
 
 @dataclass(frozen=True)
 class Settings:
-    app_name: str = "AI Trading Intelligence Hub"
+    app_name: str = "NEPSE Alpha"
     environment: str = field(default_factory=lambda: os.getenv("APP_ENV", "development"))
     database_url: str = field(
         default_factory=lambda: os.getenv(

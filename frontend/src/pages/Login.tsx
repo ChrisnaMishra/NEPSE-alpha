@@ -19,8 +19,8 @@ export default function Login({ userExists, onLogin }: { userExists: boolean; on
     <div className="h-full flex items-center justify-center p-4">
       <div className="w-full max-w-sm bg-ink-900 border border-ink-800 rounded-md p-6">
         <div className="mb-5">
-          <div className="text-[15px] font-bold tracking-wide">AI TRADING</div>
-          <div className="text-[10px] text-ink-500 tracking-[0.2em]">INTELLIGENCE HUB</div>
+          <div className="text-[15px] font-bold tracking-wide">NEPSE</div>
+          <div className="text-[10px] text-ink-500 tracking-[0.2em]">ALPHA</div>
         </div>
         {userExists ? (
           <form onSubmit={submit} className="grid gap-3">

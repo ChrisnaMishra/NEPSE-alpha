@@ -2,7 +2,7 @@
 
 _Last updated: 2026-12-17 (session 4: Phase 4)_
 
-Private GitHub repo: https://github.com/ChrisnaMishra/ai-trading-intelligence-hub
+Private GitHub repo: https://github.com/ChrisnaMishra/NEPSE-alpha
 CI (GitHub Actions) runs on every push: backend on SQLite, backend on **PostgreSQL**
 (migrations up/down + full test suite), frontend typecheck/tests/build, dependency audits.
 
