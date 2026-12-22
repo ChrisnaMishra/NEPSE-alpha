@@ -63,7 +63,7 @@ class PriceBar(Base):
 
 class WatchlistItem(Base):
     __tablename__ = "watchlist"
-    __table_args__ = (UniqueConstraint("instrument_id", name="uq_watchlist_instrument"),)
+    __table_args__ = (UniqueConstraint("user_id", "instrument_id", name="uq_watchlist_user_instrument"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     instrument_id: Mapped[int] = mapped_column(ForeignKey("instruments.id", ondelete="CASCADE"))
