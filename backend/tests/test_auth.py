@@ -78,11 +78,9 @@ def test_bad_cookie_rejected(anon_client):
     assert anon_client.get("/api/markets").status_code == 401
 
 
-def test_second_user_creation_is_rejected_and_existing_multi_user_db_is_locked(client):
+def test_second_user_can_be_created_without_disabling_first_user(client):
     db = SessionLocal()
-    with pytest.raises(ValueError, match="restricted to one trusted user"):
-        create_user(db, "second", "another long password")
-    db.add(User(username="legacy-second", password_hash=hash_password("another long password")))
-    db.commit()
+    second = create_user(db, "second", "another long password")
     db.close()
-    assert client.get("/api/markets").status_code == 503
+    assert second.username == "second"
+    assert client.get("/api/markets").status_code == 200
