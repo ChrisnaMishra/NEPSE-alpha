@@ -9,7 +9,8 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import fundamentals_of, require_instrument
+from app.api.deps import fundamentals_of, require_company, require_instrument
+from app.core.companies import CHECKED_ON, COMPANIES
 from app.core.config import settings
 from app.core.fees import MIN_LOT, FlatBpsFeeModel, fee_model_for
 from app.core.markets import MARKETS, market_session
@@ -85,6 +86,16 @@ def instruments(market: MarketCode | None = None, user: User = Depends(require_u
         q = q.where(or_(Instrument.bars.any(), Instrument.id.in_(mine)))
     return [{"id": i.id, "market": i.market, "symbol": i.symbol, "name": i.name, "sector": i.sector,
              "exchange": i.exchange, "currency": i.currency, "is_index": bool(i.is_index)} for i in db.scalars(q)]
+
+
+@router.get("/companies")
+def companies(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    """Every company listed on NEPSE, whether or not the app has its prices."""
+    priced = set(db.scalars(select(Instrument.symbol).where(Instrument.market == "NP", Instrument.bars.any())))
+    watched = set(db.scalars(select(Instrument.symbol).join(WatchlistItem, WatchlistItem.instrument_id == Instrument.id)
+                             .where(Instrument.market == "NP", WatchlistItem.user_id == user.id)))
+    return {"checked_on": CHECKED_ON, "companies": [
+        {**c, "has_prices": s in priced, "watched": s in watched} for s, c in COMPANIES.items()]}
 
 
 @router.get("/prices/{market}/{symbol}")
@@ -324,7 +335,7 @@ def portfolio(user: User = Depends(require_user), db: Session = Depends(get_db))
 
 @router.post("/portfolio/holdings", status_code=201)
 def add_holding(req: HoldingCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    inst = require_instrument(db, req.market, req.symbol)
+    inst = require_company(db, req.market, req.symbol)
     h = Holding(user_id=user.id, instrument_id=inst.id, quantity=req.quantity, avg_price=req.avg_price, purchase_date=req.purchase_date)
     db.add(h)
     db.commit()
@@ -394,7 +405,7 @@ def watchlist(user: User = Depends(require_user), db: Session = Depends(get_db))
 
 @router.post("/watchlist", status_code=201)
 def add_watch(req: WatchCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
-    inst = require_instrument(db, req.market, req.symbol)
+    inst = require_company(db, req.market, req.symbol)
     if db.scalar(select(WatchlistItem).where(WatchlistItem.user_id == user.id, WatchlistItem.instrument_id == inst.id)):
         raise HTTPException(409, "Already on watchlist")
     w = WatchlistItem(user_id=user.id, instrument_id=inst.id, note=req.note)

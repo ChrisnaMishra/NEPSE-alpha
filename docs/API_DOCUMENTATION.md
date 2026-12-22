@@ -51,6 +51,7 @@ Import endpoints (`/import/csv`, `/import/bulk`, `/providers/alpha-vantage/refre
 | GET/POST | `/paper/accounts` | List / create paper accounts |
 | GET | `/paper/accounts/{id}` | Account summary |
 | GET/POST | `/paper/accounts/{id}/orders` | Order history / place a paper order |
+| GET | `/companies` | Every NEPSE-listed company and mutual fund: symbol, name, sector, `has_prices`, `watched`. No prices |
 | POST | `/auth/signup` | Open sign-up mode only: `username`, `password`; returns the one-time `recovery_code` |
 | POST | `/auth/recover` | New password with `username`, `recovery_code`, `new_password`; returns a new code |
 | POST | `/auth/recovery-code`, `/auth/delete-account` | Need `current_password`; make a new code, or delete own account |

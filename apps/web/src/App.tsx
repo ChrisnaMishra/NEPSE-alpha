@@ -4,6 +4,7 @@ import { ApiError, AUTH_EVENT, MARKETS, api, type Market } from "./api";
 import { MarketProvider } from "./components/ui";
 import Overview from "./pages/Overview";
 import Markets from "./pages/Markets";
+import Companies from "./pages/Companies";
 import Scanner from "./pages/Scanner";
 import Signals from "./pages/Signals";
 import Analysts from "./pages/Analysts";
@@ -53,7 +54,7 @@ function AlertBell({ username }: { username: string | null }) {
 }
 
 const NAV = [
-  ["/", "Overview"], ["/markets", "Markets"], ["/scanner", "Stock Scanner"], ["/signals", "AI Signals"],
+  ["/", "Overview"], ["/markets", "Markets"], ["/companies", "NEPSE Companies"], ["/scanner", "Stock Scanner"], ["/signals", "AI Signals"],
   ["/analysts", "AI Analyst Team"], ["/charts", "Charts"], ["/backtest", "Backtesting"], ["/paper", "Paper Trading"],
   ["/portfolio", "Portfolio"], ["/watchlist", "Watchlist"], ["/research", "Research"], ["/reports", "Reports"],
   ["/settings", "Settings"],
@@ -140,6 +141,7 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Overview />} />
                 <Route path="/markets" element={<Markets />} />
+                <Route path="/companies" element={<Companies />} />
                 <Route path="/scanner" element={<Scanner />} />
                 <Route path="/signals" element={<Signals />} />
                 <Route path="/analysts" element={<Analysts />} />

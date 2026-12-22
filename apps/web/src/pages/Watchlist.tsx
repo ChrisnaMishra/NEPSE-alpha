@@ -16,7 +16,7 @@ export default function Watchlist() {
   return (
     <div className="space-y-3">
       <Card className="edit-only" title="Add to watchlist">
-        <div className="flex flex-wrap gap-2 items-end"><SymbolPicker value={sym} onChange={setSym} />
+        <div className="flex flex-wrap gap-2 items-end"><SymbolPicker all value={sym} onChange={setSym} />
           <input className="input" placeholder="Note" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="btn" disabled={!sym} onClick={add}>Add</button></div>
         <div className="mt-2"><ErrorBox error={err} /></div>
