@@ -3,7 +3,7 @@
 * Secrets live only in `.env` (git-ignored). `.env.example` holds placeholders.
 * **Authentication:** every API route except `/api/health*` and `/api/auth/*` needs a session.
   * Passwords: scrypt (N=2^14, r=8, p=1, 16-byte salt), minimum 10 characters, set via
-    `scripts/create_user.py` (never passed on the command line).
+    `scripts/create_user.py` (never passed on the command line), or once on the login page, only from the computer running the app and only while no user exists.
   * Sessions: random 256-bit token in an `HttpOnly`, `SameSite=Strict` cookie (`Secure` when
     `COOKIE_SECURE=true`); only its SHA-256 hash is stored; expires after `SESSION_HOURS`.
   * CSRF: writes also require the `X-Requested-With: hub` header (blocked cross-site by CORS).

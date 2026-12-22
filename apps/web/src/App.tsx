@@ -18,7 +18,7 @@ import Alerts from "./pages/Alerts";
 import SettingsPage from "./pages/Settings";
 import Login from "./pages/Login";
 
-interface AuthStatus { authenticated: boolean; username: string | null; user_exists: boolean; demo?: boolean }
+interface AuthStatus { authenticated: boolean; username: string | null; user_exists: boolean; can_create_user?: boolean; demo?: boolean }
 
 function AlertBell() {
   const [unread, setUnread] = useState(0);
@@ -69,7 +69,7 @@ export default function App() {
   }
 
   if (!auth) return <div role="status" className="p-6 text-ink-300">{unreachable ? `${unreachable} Trying again…` : "Loading…"}</div>;
-  if (!auth.authenticated) return <Login userExists={auth.user_exists} onLogin={refreshAuth} />;
+  if (!auth.authenticated) return <Login userExists={auth.user_exists} canCreate={auth.can_create_user} onLogin={refreshAuth} />;
   return (
     <MarketProvider value={{ market, setMarket: choose }}>
       <BrowserRouter>

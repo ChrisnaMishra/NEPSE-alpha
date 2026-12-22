@@ -11,6 +11,7 @@ from app.core.security import (
     COOKIE_NAME,
     authenticate,
     check_csrf,
+    create_user,
     current_user,
     end_session,
     hash_password,
@@ -43,12 +44,27 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+LOCAL_NAMES = {"127.0.0.1", "localhost", "::1"}
+
+
+def _can_create_first_user(request: Request, db: Session) -> bool:
+    """The first login may be created in the browser only on the computer running the app.
+
+    Otherwise a stranger could claim a new server before its owner. The Host check stops other
+    websites from reaching it through DNS rebinding; forwarding headers mean a proxy is in between.
+    """
+    local = (request.client is not None and request.client.host in LOCAL_NAMES
+             and request.url.hostname in LOCAL_NAMES
+             and not any(h in request.headers for h in ("x-forwarded-for", "forwarded", "x-real-ip")))
+    return local and not settings.demo_mode and db.scalar(select(User.id).limit(1)) is None
+
+
 @public.get("/auth/status")
 def auth_status(request: Request, db: Session = Depends(get_db)):
     user = current_user(request, db)
     return {"authenticated": user is not None, "username": user.username if user else None,
             "user_exists": (db.scalar(select(func.count(User.id))) or 0) > 0,
-            "demo": settings.demo_mode}
+            "can_create_user": _can_create_first_user(request, db), "demo": settings.demo_mode}
 
 
 @public.post("/auth/login")
@@ -59,6 +75,23 @@ def login(req: LoginRequest, request: Request, response: Response, db: Session =
     response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="strict", secure=settings.cookie_secure,
                         max_age=settings.session_hours * 3600, path="/")
     return {"username": user.username, "expires_at": expires.isoformat()}
+
+
+class FirstUserRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=10, max_length=256)
+
+
+@public.post("/auth/setup", status_code=201)
+def create_first_user(req: FirstUserRequest, request: Request, db: Session = Depends(get_db)):
+    check_csrf(request)
+    if not _can_create_first_user(request, db):
+        raise HTTPException(403, "A login can only be created here once, on the computer running the app")
+    try:
+        user = create_user(db, req.username, req.password)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"username": user.username}
 
 
 class PasswordChangeRequest(BaseModel):

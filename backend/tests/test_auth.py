@@ -22,7 +22,8 @@ def test_short_password_rejected():
 def test_protected_routes_need_login(anon_client):
     assert anon_client.get("/api/health").status_code == 200
     assert anon_client.get("/api/markets").status_code == 401
-    assert anon_client.get("/api/auth/status").json() == {"authenticated": False, "username": None, "user_exists": True, "demo": False}
+    assert anon_client.get("/api/auth/status").json() == {
+        "authenticated": False, "username": None, "user_exists": True, "can_create_user": False, "demo": False}
 
 
 def test_login_logout_cycle(anon_client):
@@ -166,3 +167,31 @@ def test_reports_scanner_analysts_and_assistant_use_only_own_data(client):
     assert personal(other) == (0, 0, 0, True, False)
     mine, theirs = (c.get("/api/analysts/NP/SHARED1").json() for c in (client, other))
     assert mine["agents"] != theirs["agents"]  # the portfolio role sees a 100% weight only for the owner
+
+
+def _browser(app, address="127.0.0.1", site="127.0.0.1:8000", **headers):
+    return TestClient(app, base_url=f"http://{site}", client=(address, 5000),
+                      headers={"X-Requested-With": "hub", **headers})
+
+
+def test_first_login_can_be_created_once_and_only_on_this_computer(anon_client):
+    from app.models import User
+
+    app, new = anon_client.app, {"username": "owner", "password": "a long password"}
+    here = _browser(app)
+    assert here.post("/api/auth/setup", json=new).status_code == 403  # a login already exists
+    db = SessionLocal()
+    db.query(User).delete()
+    db.commit()
+    db.close()
+    for other in (_browser(app, address="192.168.1.20"), _browser(app, site="evil.example"),
+                  _browser(app, **{"X-Forwarded-For": "8.8.8.8"})):
+        assert other.get("/api/auth/status").json()["can_create_user"] is False
+        assert other.post("/api/auth/setup", json=new).status_code == 403
+    assert _browser(app, **{"X-Requested-With": "no"}).post("/api/auth/setup", json=new).status_code == 403
+    assert here.post("/api/auth/setup", json={**new, "password": "short"}).status_code == 422
+    assert here.post("/api/auth/setup", json={**new, "username": "  "}).status_code == 422
+    assert here.get("/api/auth/status").json()["can_create_user"] is True
+    assert here.post("/api/auth/setup", json=new).status_code == 201
+    assert here.post("/api/auth/login", json=new).status_code == 200
+    assert here.post("/api/auth/setup", json={**new, "username": "second"}).status_code == 403
