@@ -29,6 +29,7 @@ is using it, so the first visit can take about a minute.
 | Backtester with NEPSE/India/US fee models, slippage, next-bar fills | Working, single stock and multi-stock portfolio |
 | Paper trading with simulated fills and stale-price guard | Working |
 | Portfolio tracking, sector exposure, volatility, VaR | Working |
+| Import my shares from MeroShare (My Shares + My WACC) or a pasted holdings table | Working |
 | Local research assistant (answers only from stored data) | Working |
 | Signal track record (recorded + backfilled, outcomes, hit rate by confidence) | Working |
 | Alerts (price, RSI, daily move, BUY/SELL signal), checked after each import | Working; in-app and browser pop-ups |

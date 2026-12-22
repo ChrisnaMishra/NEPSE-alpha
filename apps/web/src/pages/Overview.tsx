@@ -8,7 +8,7 @@ interface MarketInfo {
   indices: { name: string; status: string; snapshot: Snapshot | null }[];
 }
 interface Account { id: number; name: string; market: string; currency: string; equity: number; total_return: number; unrealized_pnl: number; realized_pnl: number }
-interface Portfolio { totals_by_currency: Record<string, { market_value: number; unrealized_pnl: number; cost: number }> }
+interface Portfolio { totals_by_currency: Record<string, { market_value: number | null; unrealized_pnl: number | null; unrealized_pct: number | null; cost: number }> }
 
 function perf(s: Snapshot | null | undefined, days: number) {
   return days === 20 ? s?.roc20 : s?.roc60;
@@ -76,7 +76,7 @@ export default function Overview() {
             Object.entries(portfolio.data.totals_by_currency).map(([c, t]) => (
               <div key={c} className="grid grid-cols-2 gap-2 mb-1">
                 <Stat label={`Value ${c}`} value={fmt.num(t.market_value, 0)} />
-                <Stat label="Unrealised" value={fmt.pct(t.cost ? t.market_value / t.cost - 1 : null)} tone={tone(t.unrealized_pnl)} />
+                <Stat label="Unrealised" value={fmt.pct(t.unrealized_pct)} tone={tone(t.unrealized_pnl)} />
               </div>
             ))
           ) : <Empty>No holdings. <Link className="text-accent" to="/portfolio">Add holdings</Link></Empty>}

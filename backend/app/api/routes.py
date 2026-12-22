@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field, field_validator
@@ -36,6 +36,7 @@ from app.services.market_data.refresh import refresh_us
 from app.services.market_data.registry import provider_status
 from app.services.market_data.storage import load_bars, provenance, upsert_series
 from app.services.paper_trading.engine import OrderRejected, account_summary, create_account, place_order
+from app.services.portfolio import importer
 from app.services.portfolio.service import portfolio_summary
 from app.services.tracking.alerts import evaluate_all
 
@@ -325,6 +326,43 @@ def add_holding(req: HoldingCreate, user: User = Depends(require_user), db: Sess
     db.add(h)
     db.commit()
     return {"id": h.id}
+
+
+class ImportPreview(BaseModel):
+    tables: list[Annotated[str, Field(max_length=1_000_000)]] = Field(min_length=1, max_length=5)
+
+
+class ImportRow(BaseModel):
+    symbol: str = Field(pattern=SYMBOL_PATTERN)
+    quantity: float = Field(gt=0, le=importer.MAX_NUMBER)
+    avg_price: float = Field(gt=0, le=importer.MAX_NUMBER)
+
+
+class ImportSave(BaseModel):
+    rows: list[ImportRow] = Field(min_length=1, max_length=importer.MAX_ROWS)
+
+    @field_validator("rows")
+    @classmethod
+    def one_row_per_share(cls, v):
+        if len({r.symbol.upper() for r in v}) != len(v):
+            raise ValueError("the same share is listed twice")
+        return v
+
+
+@router.post("/portfolio/import/preview")
+def preview_import(req: ImportPreview, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    try:
+        return importer.preview(db, user.id, req.tables)
+    except importer.ImportProblem as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/portfolio/import")
+def save_import(req: ImportSave, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    try:
+        return importer.save(db, user.id, [r.model_dump() for r in req.rows])
+    except importer.ImportProblem as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.delete("/portfolio/holdings/{holding_id}", status_code=204)

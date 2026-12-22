@@ -52,6 +52,8 @@ Import endpoints (`/import/csv`, `/import/bulk`, `/providers/alpha-vantage/refre
 | GET | `/paper/accounts/{id}` | Account summary |
 | GET/POST | `/paper/accounts/{id}/orders` | Order history / place a paper order |
 | GET | `/portfolio` | Holdings valuation, exposure, risk |
+| POST | `/portfolio/import/preview` | Read NEPSE holdings from MeroShare/TMS `tables` (text) and compare with saved ones; saves nothing |
+| POST | `/portfolio/import` | Save checked `rows` (`symbol`, `quantity`, `avg_price`); replaces listed shares, keeps the rest |
 | POST / DELETE | `/portfolio/holdings`, `/portfolio/holdings/{id}` | Manage holdings |
 | GET / POST / DELETE | `/watchlist`, `/watchlist/{id}` | Manage watchlist |
 | POST | `/assistant/ask` | Local assistant (stored data only) |
