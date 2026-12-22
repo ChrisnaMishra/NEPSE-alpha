@@ -19,7 +19,7 @@
 
 ## Known gaps (still keep it on localhost)
 
-**Do not enable multiple user accounts or expose this app to the public internet.** Although the login table can contain multiple users, holdings, watchlists, paper accounts, alert rules/events and signal history are not scoped to an owner. Every authenticated user can see or modify the same shared records. Until owner IDs, per-user query filters, migrations and cross-user authorization tests are implemented, use one trusted login only.
+**Multi-user access is now fail-closed.** User creation rejects a second account, and authenticated API access returns HTTP 503 if the database already contains another account. This is a temporary single-trusted-user safety lock, not multi-user isolation. Holdings, watchlists, paper accounts, alert rules/events and signal history still need owner IDs, per-user query filters, a data-preserving migration and cross-user authorization tests. Do not expose the app publicly.
 * Single user/role only; no role-based authorization yet (needed if multi-user is added).
 * No HTTPS termination bundled; set `COOKIE_SECURE=true` behind an HTTPS proxy.
 * No general API rate limiting or audit log yet (login lockout only).
