@@ -33,17 +33,24 @@ def portfolio_summary(db: Session, user_id: int) -> dict:
 
     by_ccy: dict[str, dict] = {}
     for r in rows:
-        c = by_ccy.setdefault(r["currency"], {"cost": 0.0, "market_value": 0.0, "sectors": {}})
+        c = by_ccy.setdefault(r["currency"], {"cost": 0.0, "priced_cost": 0.0, "unpriced": 0,
+                                              "market_value": 0.0, "sectors": {}})
         c["cost"] += r["cost"]
         if r["market_value"] is not None:
+            c["priced_cost"] += r["cost"]
             c["market_value"] += r["market_value"]
             c["sectors"][r["sector"]] = c["sectors"].get(r["sector"], 0) + r["market_value"]
+        else:
+            c["unpriced"] += 1
     for c in by_ccy.values():
         mv = c["market_value"]
-        c["unrealized_pnl"] = round(mv - c["cost"], 2)
+        # Profit compares only shares that have a price; one without a price is unknown, not a loss.
+        priced = c.pop("priced_cost")
+        c["unrealized_pnl"] = round(mv - priced, 2) if priced else None
+        c["unrealized_pct"] = round(mv / priced - 1, 6) if priced else None
         c["sector_weights"] = {k: round(v / mv, 4) for k, v in c["sectors"].items()} if mv else {}
         del c["sectors"]
-        c["cost"], c["market_value"] = round(c["cost"], 2), round(mv, 2)
+        c["cost"], c["market_value"] = round(c["cost"], 2), round(mv, 2) if priced else None
 
     risk = None
     valued = [r for r in rows if r["market_value"] and r["id"] in closes]

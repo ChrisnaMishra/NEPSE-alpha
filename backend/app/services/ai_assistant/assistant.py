@@ -41,7 +41,10 @@ def answer(db: Session, question: str, user_id: int, market: str | None = None) 
             return {"answer": "You have no holdings recorded. Add them on the Portfolio page.", "sources": [], "llm_used": False}
         txt = [f"{len(p['holdings'])} holdings."]
         for ccy, t in p["totals_by_currency"].items():
-            txt.append(f"{ccy}: value {t['market_value']:,.2f}, unrealised P/L {t['unrealized_pnl']:,.2f}")
+            if t["market_value"] is not None:
+                txt.append(f"{ccy}: value {t['market_value']:,.2f}, unrealised P/L {t['unrealized_pnl']:,.2f}")
+            if t["unpriced"]:
+                txt.append(f"{ccy}: {t['unpriced']} holding(s) have no price data yet, so they are not in the value.")
         if p["risk"]:
             txt.append(f"Annualised volatility {p['risk']['annualized_volatility']:.1%}, 1-day 95% VaR "
                        f"{p['risk']['var_95_1d']:.2%}, largest weight {p['risk']['largest_position_weight']:.0%}.")

@@ -2,9 +2,10 @@ import { useState } from "react";
 import { api, fmt } from "../api";
 import { Card, Empty, ErrorBox, Stat, StatusBadge, tone, toneClass, useAsync, useMarket } from "../components/ui";
 import { SymbolPicker } from "../components/SymbolPicker";
+import { ImportShares } from "../components/ImportShares";
 
 interface H { id: number; symbol: string; market: string; currency: string; sector: string; quantity: number; avg_price: number; cost: number; last_price: number | null; price_date: string | null; data_status: string; market_value: number | null; unrealized_pnl: number | null; unrealized_pct: number | null }
-interface P { holdings: H[]; totals_by_currency: Record<string, { cost: number; market_value: number; unrealized_pnl: number; sector_weights: Record<string, number> }>; risk: null | { annualized_volatility: number; var_95_1d: number; largest_position_weight: number; note: string } }
+interface P { holdings: H[]; totals_by_currency: Record<string, { cost: number; market_value: number | null; unrealized_pnl: number | null; unpriced: number; sector_weights: Record<string, number> }>; risk: null | { annualized_volatility: number; var_95_1d: number; largest_position_weight: number; note: string } }
 
 export default function Portfolio() {
   const { market } = useMarket();
@@ -21,6 +22,7 @@ export default function Portfolio() {
   async function remove(id: number) { await api.del(`/portfolio/holdings/${id}`); p.reload(); }
   return (
     <div className="space-y-3">
+      <ImportShares onDone={p.reload} />
       <Card className="edit-only" title="Add an existing holding (tracking only)">
         <div className="flex flex-wrap gap-2 items-end">
           <label className="field">Symbol ({market})<SymbolPicker value={f.symbol} onChange={(s) => setF({ ...f, symbol: s })} /></label>
@@ -34,7 +36,8 @@ export default function Portfolio() {
       <div className="grid gap-3 md:grid-cols-3">
         {Object.entries(p.data?.totals_by_currency ?? {}).map(([c, t]) => (
           <Card key={c} title={`Totals · ${c}`}>
-            <div className="grid grid-cols-3 gap-2"><Stat label="Cost" value={fmt.num(t.cost, 0)} /><Stat label="Value" value={fmt.num(t.market_value, 0)} /><Stat label="Unrealised" value={fmt.num(t.unrealized_pnl, 0)} tone={tone(t.unrealized_pnl)} /></div>
+            <div className="flex flex-wrap gap-x-5 gap-y-2"><Stat label="Cost" value={fmt.num(t.cost, 0)} /><Stat label="Value" value={fmt.num(t.market_value, 0)} /><Stat label="Unrealised" value={fmt.num(t.unrealized_pnl, 0)} tone={tone(t.unrealized_pnl)} /></div>
+            {t.unpriced > 0 && <div className="mt-2 text-xs text-warn">{t.unpriced} without price data yet. Not counted in value or profit.</div>}
             <div className="mt-2 text-xs">{Object.entries(t.sector_weights).map(([s, w]) => (
               <div key={s} className="flex items-center gap-2"><span className="w-28 truncate">{s}</span><div className="flex-1 h-1.5 bg-ink-800 rounded"><div className="h-1.5 bg-accent rounded" style={{ width: `${w * 100}%` }} /></div><span className="num w-12 text-right">{fmt.pct(w, 0).replace("+", "")}</span></div>
             ))}</div>
