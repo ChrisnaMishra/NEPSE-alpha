@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from app.core.brokers import BROKERS, broker_list, tms_url
+from app.core.brokers import BROKERS, tms_url
 from app.core.security import create_user, hash_password, require_admin, require_user
 from app.database.session import get_db
 from app.models import AuthSession, User, UserSettings
@@ -52,11 +52,6 @@ def _settings(s: UserSettings) -> dict:
     return {"broker": {"number": s.broker_number, "name": name, "tms_url": tms_url(s.broker_number)} if name else None,
             "notify_browser": bool(s.notify_browser), "notify_kinds": s.notify_kinds,
             "quiet_start": s.quiet_start, "quiet_end": s.quiet_end, "email": s.email}
-
-
-@router.get("/brokers")
-def brokers():
-    return broker_list()
 
 
 @router.get("/me/settings")
