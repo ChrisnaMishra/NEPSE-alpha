@@ -49,7 +49,7 @@ export default function Alerts() {
         <a className="btn-ghost text-[11px] py-0.5" href="/api/export/alerts.csv">CSV</a></div>}>
         {events.data?.events.length ? <table className="data"><thead><tr><th>Bar date</th><th>Market</th><th>Symbol</th><th>Message</th><th>Data</th></tr></thead><tbody>
           {events.data.events.map((e) => <tr key={e.id} className={e.read ? "text-ink-500" : "font-semibold"}><td>{e.bar_date}</td><td>{e.market}</td><td>{e.symbol}</td>
-            <td className="whitespace-normal">{e.message}</td><td><StatusBadge status={e.data_status} /></td></tr>)}
+            <td className="whitespace-normal!">{e.message}</td><td><StatusBadge status={e.data_status} /></td></tr>)}
         </tbody></table> : <Empty>No alerts triggered yet.</Empty>}
       </Card>
       <Card title="Rules">

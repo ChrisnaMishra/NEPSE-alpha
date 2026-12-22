@@ -30,13 +30,13 @@ export default function Markets() {
   }
 
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
+    <div className="grid gap-3 grid-cols-1 lg:grid-cols-2">
       <Card title="Data providers">
         <table className="data"><thead><tr><th>Market</th><th>Provider</th><th>Status</th><th>Note</th></tr></thead><tbody>
           {(providers.data ?? []).map((p, i) => (
             <tr key={i}><td>{p.market}</td><td>{p.provider}</td>
               <td className={p.configured ? "text-up" : "text-warn"}>{p.configured ? "ready" : "not configured"}</td>
-              <td className="whitespace-normal text-ink-300">{p.note}</td></tr>
+              <td className="whitespace-normal! text-ink-300">{p.note}</td></tr>
           ))}
         </tbody></table>
       </Card>
