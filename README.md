@@ -28,7 +28,9 @@ backtesting, **paper trading** and portfolio tracking.
 | Portfolio tracking, sector exposure, volatility, VaR | Working |
 | Local research assistant (answers only from stored data) | Working |
 | Signal track record (recorded + backfilled, outcomes, hit rate by confidence) | Working |
-| Alerts (price, RSI, daily move, BUY/SELL signal), checked after each import | Working; in-app only |
+| Alerts (price, RSI, daily move, BUY/SELL signal), checked after each import | Working; in-app and browser pop-ups |
+| Owner control of logins (add, block, new password) | Working |
+| NEPSE broker choice with a link to the broker's own TMS page | Working; no TMS password is asked for |
 | Daily report per market (screen + printable/PDF), CSV exports | Working |
 | `scripts/daily_run.py` end-of-day job for Task Scheduler | Working |
 | React dashboard (13 sections + Alerts), phone layout | Working |

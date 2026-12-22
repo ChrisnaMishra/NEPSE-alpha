@@ -35,6 +35,8 @@ table.data tr:hover td { @apply bg-ink-850; }
 label.field { @apply flex flex-col gap-1 text-[11px] text-ink-300 uppercase tracking-wide; }
 /* Forms and buttons that change data: hidden in the view-only demo (the API refuses them too). */
 .view-only .edit-only { display: none; }
+/* Data shared by everyone belongs to the owner (the API checks this too). */
+.member .owner-only { display: none; }
 main { min-width: 0; }
 main table.data { display: block; width: 100%; max-width: 100%; overflow-x: auto; }
 main .overflow-x-auto { max-width: 100%; }

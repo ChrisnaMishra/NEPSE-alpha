@@ -89,7 +89,9 @@ def authenticate(db: Session, username: str, password: str) -> User:
                 user.failed_attempts = 0
             db.commit()
         raise HTTPException(401, "Invalid username or password")
-    user.failed_attempts, user.locked_until = 0, None
+    if not user.active:
+        raise HTTPException(403, "This login is blocked. Ask the owner of the app.")
+    user.failed_attempts, user.locked_until, user.last_login_at = 0, None, _now()
     db.commit()
     return user
 
@@ -117,7 +119,7 @@ def current_user(request: Request, db: Session) -> User | None:
     if not token:
         return None
     s = db.scalar(select(AuthSession).where(AuthSession.token_hash == _hash_token(token)))
-    if s is None or _aware(s.expires_at) <= _now():
+    if s is None or _aware(s.expires_at) <= _now() or not s.user.active:
         return None
     return s.user
 
@@ -132,4 +134,11 @@ def require_user(request: Request, db: Session = Depends(get_db)) -> User:
     user = current_user(request, db)
     if user is None:
         raise HTTPException(401, "Not authenticated")
+    return user
+
+
+def require_admin(user: User = Depends(require_user)) -> User:
+    """Logins, and data shared by everyone (prices, calendars, models), belong to the owner."""
+    if user.role != "admin":
+        raise HTTPException(403, "Only the owner of the app can do this")
     return user

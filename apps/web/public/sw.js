@@ -30,6 +30,16 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = event.notification.data?.url || "/";
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then(async (windows) => {
+    if (!windows.length) return self.clients.openWindow(url);
+    await windows[0].focus();
+    return windows[0].navigate(url);
+  }));
+});
+
 self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);

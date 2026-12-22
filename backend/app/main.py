@@ -9,6 +9,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 import app.models  # noqa: F401  (register tables)
 from app import demo
+from app.api.account_routes import admin as admin_router
+from app.api.account_routes import router as account_router
 from app.api.auth_routes import public
 from app.api.routes import router
 from app.api.tracking_routes import router as tracking_router
@@ -50,6 +52,8 @@ def create_app(create_tables: bool = True) -> FastAPI:
     app.include_router(public)
     app.include_router(router)
     app.include_router(tracking_router)
+    app.include_router(account_router)
+    app.include_router(admin_router)
     if create_tables and settings.database_url.startswith("sqlite"):
         # Dev convenience for SQLite. PostgreSQL deployments use `alembic upgrade head`.
         Base.metadata.create_all(engine)

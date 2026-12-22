@@ -33,6 +33,11 @@ All routes are under `/api`. Market codes: `NP`, `IN`, `US`.
 | POST | `/history/record` | Save today's signal per stock (`market`, `symbols` optional). Same day = update. |
 | POST | `/history/backfill` | Reconstruct past signals from data up to each date (`market`, `symbols` ≤ 20, `bars` ≤ 750). Rules only; never overwrites recorded ones. |
 | GET | `/history/signals?market=&symbol=&source=` | Records with outcomes (`ret_5`, `ret_20`, `first_hit`, `correct`, `status`) and a summary |
+| GET | `/brokers` | NEPSE brokers and their TMS address (`null` if none was found) |
+| GET/PATCH | `/me/settings` | Own broker, notification choices, quiet hours, email |
+| GET/POST | `/admin/users` | Owner: list / add logins |
+| PATCH | `/admin/users/{id}` `{active}` | Owner: allow or block a login |
+| POST | `/admin/users/{id}/password` | Owner: set a new password |
 | GET | `/alerts/kinds` | Available alert conditions |
 | GET/POST | `/alerts/rules` | List / create (`market`, `symbol`, `kind`, `threshold`, `note`) |
 | PATCH/DELETE | `/alerts/rules/{id}` | Pause/resume (`active`) / delete |

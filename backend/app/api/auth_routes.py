@@ -63,6 +63,8 @@ def _can_create_first_user(request: Request, db: Session) -> bool:
 def auth_status(request: Request, db: Session = Depends(get_db)):
     user = current_user(request, db)
     return {"authenticated": user is not None, "username": user.username if user else None,
+            "role": user.role if user else None,
+            "must_change_password": bool(user and user.must_change_password),
             "user_exists": (db.scalar(select(func.count(User.id))) or 0) > 0,
             "can_create_user": _can_create_first_user(request, db), "demo": settings.demo_mode}
 
@@ -110,6 +112,7 @@ def change_password(req: PasswordChangeRequest, request: Request, response: Resp
         raise HTTPException(403, "Current password is incorrect")
     try:
         user.password_hash = hash_password(req.new_password)
+        user.must_change_password = 0
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     # Revoke every existing session, then issue one fresh session to this device.

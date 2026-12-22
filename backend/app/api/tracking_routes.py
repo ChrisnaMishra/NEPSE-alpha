@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_instrument
 from app.api.routes import SYMBOL_PATTERN, MarketCode
-from app.core.security import require_user
+from app.core.security import require_admin, require_user
 from app.database.session import get_db
 from app.models import AlertEvent, AlertRule, Holding, Instrument, PaperAccount, PaperOrder, User
 from app.services.analytics.reports.daily import daily_report, render_html, to_csv
@@ -38,12 +38,12 @@ class BackfillRequest(BaseModel):
     bars: int = Field(250, ge=5, le=750)
 
 
-@router.post("/history/record")
+@router.post("/history/record", dependencies=[Depends(require_admin)])
 def history_record(req: RecordRequest, db: Session = Depends(get_db)):
     return record_current(db, req.market, req.symbols or None)
 
 
-@router.post("/history/backfill")
+@router.post("/history/backfill", dependencies=[Depends(require_admin)])
 def history_backfill(req: BackfillRequest, db: Session = Depends(get_db)):
     return backfill(db, req.market, req.symbols or None, req.bars)
 

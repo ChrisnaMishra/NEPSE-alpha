@@ -128,7 +128,8 @@ def test_demo_never_uses_the_configured_database(monkeypatch):
 def test_normal_mode_still_needs_a_login(anon_client):
     assert anon_client.get("/api/portfolio").status_code == 401
     assert anon_client.get("/api/auth/status").json() == {
-        "authenticated": False, "username": None, "user_exists": True, "can_create_user": False, "demo": False}
+        "authenticated": False, "username": None, "role": None, "must_change_password": False,
+        "user_exists": True, "can_create_user": False, "demo": False}
 
 
 def test_dashboard_is_served_next_to_the_api(tmp_path):

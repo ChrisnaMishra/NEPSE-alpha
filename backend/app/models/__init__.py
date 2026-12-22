@@ -13,5 +13,6 @@ from app.models.tables import (  # noqa: F401
     PriceBar,
     SignalRecord,
     User,
+    UserSettings,
     WatchlistItem,
 )

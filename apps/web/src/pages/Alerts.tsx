@@ -40,7 +40,7 @@ export default function Alerts() {
           <label className="field">Note<input className="input w-48" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           <button className="btn" disabled={!symbol || (needs && !threshold)} onClick={add}>Add alert</button>
         </div>
-        <p className="text-[11px] text-ink-500 mt-2">Alerts are checked on the latest <b>stored</b> daily bar, automatically after every data import, or with “Check now”. They show here only; nothing is emailed or sent.</p>
+        <p className="text-[11px] text-ink-500 mt-2">Alerts are checked on the latest <b>stored</b> daily bar, automatically after every data import, or with “Check now”. They show here, and as pop-ups if you turn them on in Settings. Nothing is emailed.</p>
         <div className="mt-2"><ErrorBox error={err} /></div>
       </Card>
       <Card title={`Triggered · ${events.data?.unread ?? 0} unread`} right={<div className="flex gap-2">

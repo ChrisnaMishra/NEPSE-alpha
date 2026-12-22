@@ -9,6 +9,10 @@
   * CSRF: writes also require the `X-Requested-With: hub` header (blocked cross-site by CORS).
   * Brute force: 5 failed logins lock the account for 5 minutes; same error for unknown user
     and wrong password.
+* **Owner and users:** the first login is the owner (`admin`). Only the owner can add users, block them, set a new
+  password, and change shared data (prices, calendars, models). Blocking or a new password signs the user out at once.
+* Passwords can never be read back, by anyone. The Show button only reveals what is being typed.
+* **Brokers:** the app only links to `tmsNN.nepsetms.com.np`. It must never ask for, receive or store TMS or MeroShare logins.
 * No real-money execution path exists; `REAL_TRADING_ENABLED = False` is a constant, not config.
 * Input validation: Pydantic models with bounds; symbol regex `^[A-Za-z0-9\-\.&_]{1,32}$`;
   CSV uploads capped at 10 MB and parsed as data only.

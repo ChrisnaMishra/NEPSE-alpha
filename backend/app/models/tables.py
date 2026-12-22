@@ -165,7 +165,24 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(16), default="admin")
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    active: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    must_change_password: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class UserSettings(Base):
+    """Personal choices. Never holds a broker (TMS) password or login."""
+    __tablename__ = "user_settings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    broker_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notify_browser: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    notify_kinds: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)  # None = every alert type
+    quiet_start: Mapped[int | None] = mapped_column(Integer, nullable=True)  # hour on the user's own clock
+    quiet_end: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    email: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
 class AuthSession(Base):

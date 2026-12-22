@@ -34,5 +34,5 @@ The [free plan](https://render.com/docs/free) sleeps after 15 minutes without vi
 takes about a minute. The demo loses nothing when that happens, because its data is recreated at every start.
 
 ## Before a full public version
-The demo does not make the normal app ready for public accounts. That still needs sign-up, separate admin
-rights for shared prices, backups, a permitted price source, and advice on Nepal's rules for publishing signals.
+The demo does not make the normal app ready for public accounts. That still needs sign-up, backups,
+a permitted price source, and advice on Nepal's rules for publishing signals.
