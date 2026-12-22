@@ -44,7 +44,7 @@ fewer than 60 bars. Warn: <90% of expected trading days, >40% single-day moves (
 splits/bonus shares), many zero-volume days, stale data. Signals are withheld on *fail* or *stale*.
 
 ## Time zones and holidays
-Each market has its exchange time zone and trading weekdays (NEPSE trades Sunday-Thursday).
+Each market has its exchange time zone and effective trading weekdays. NEPSE traded Sunday–Thursday through 2026-04-05 and moved to Monday–Friday from 2026-04-06. The change is supported by contemporaneous reporting of NEPSE's board decision; keep this effective date under review against official exchange notices/session records.
 Exchange holidays change yearly and are **not bundled**. Import the exchange's official list on
 **Markets → Holiday calendar** (`date,description` CSV, see `data/calendars/README.md`). Imported
 holidays are used by market-open status, data coverage checks and the demo simulator.
