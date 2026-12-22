@@ -65,6 +65,21 @@ def test_backtest_endpoint(client):
     assert len(body["equity_curve"]) == 300
 
 
+def test_backtest_rejects_stale_market_data(client):
+    upload(client, symbol="STALE-BT", end=date.today() - timedelta(days=40))
+    r = client.post("/api/backtest", json={"market": "NP", "symbol": "STALE-BT", "strategy": "sma_crossover"})
+    assert r.status_code == 422
+    assert "market data is stale" in r.json()["detail"]
+
+
+def test_backtest_rejects_invalid_date_range(client):
+    upload(client, symbol="BAD-RANGE")
+    r = client.post("/api/backtest", json={"market": "NP", "symbol": "BAD-RANGE", "strategy": "sma_crossover",
+                                           "start": "2026-12-20", "end": "2026-12-01"})
+    assert r.status_code == 422
+    assert "start date must be on or before end date" in r.json()["detail"]
+
+
 def test_paper_trading_flow(client):
     upload(client)
     acct = client.post("/api/paper/accounts", json={"name": "t", "market": "NP", "initial_cash": 100000}).json()
