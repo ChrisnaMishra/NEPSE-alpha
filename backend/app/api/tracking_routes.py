@@ -159,15 +159,15 @@ def alert_evaluate(user: User = Depends(require_user), db: Session = Depends(get
 # ---------- reports ----------
 # registered before the JSON route so "US.html" is not parsed as a market code
 @router.get("/reports/daily/{market}.html", response_class=HTMLResponse)
-def report_daily_html(market: MarketCode, db: Session = Depends(get_db)):
-    return HTMLResponse(render_html(daily_report(db, market)),
+def report_daily_html(market: MarketCode, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return HTMLResponse(render_html(daily_report(db, market, user.id)),
                         headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
                                  "Cache-Control": "no-store"})
 
 
 @router.get("/reports/daily/{market}")
-def report_daily(market: MarketCode, db: Session = Depends(get_db)):
-    return daily_report(db, market)
+def report_daily(market: MarketCode, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return daily_report(db, market, user.id)
 
 
 # ---------- CSV exports ----------

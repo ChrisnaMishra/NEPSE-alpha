@@ -139,9 +139,9 @@ class ScanRequest(BaseModel):
 
 
 @router.post("/scanner")
-def scanner(req: ScanRequest, db: Session = Depends(get_db)):
+def scanner(req: ScanRequest, user: User = Depends(require_user), db: Session = Depends(get_db)):
     f = req.model_dump(exclude={"market", "watchlist_only"})
-    return scan(db, req.market, req.watchlist_only, f)
+    return scan(db, req.market, req.watchlist_only, f, user_id=user.id)
 
 
 @router.get("/signals/{market}/{symbol}")
@@ -172,12 +172,12 @@ def signals(market: MarketCode | None = None, db: Session = Depends(get_db)):
 
 
 @router.get("/analysts/{market}/{symbol}")
-def analysts(market: MarketCode, symbol: str, db: Session = Depends(get_db)):
+def analysts(market: MarketCode, symbol: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
     inst = require_instrument(db, market, symbol)
     df = load_bars(db, inst)
     bench_inst = benchmark_instrument(db, market)
     bench = load_bars(db, bench_inst) if bench_inst else None
-    held = db.scalars(select(Holding)).all()
+    held = db.scalars(select(Holding).where(Holding.user_id == user.id)).all()
     total = sum(h.quantity * h.avg_price for h in held if h.instrument.market == market)
     mine = sum(h.quantity * h.avg_price for h in held if h.instrument_id == inst.id)
     return run_team(df, market, inst.symbol, inst.name, fundamentals_of(inst), bench,
@@ -371,8 +371,8 @@ class AskRequest(BaseModel):
 
 
 @router.post("/assistant/ask")
-def ask(req: AskRequest, db: Session = Depends(get_db)):
-    return answer(db, req.question, req.market)
+def ask(req: AskRequest, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return answer(db, req.question, user.id, req.market)
 
 
 # ---------- holiday calendars ----------

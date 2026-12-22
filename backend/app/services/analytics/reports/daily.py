@@ -21,7 +21,8 @@ from app.services.paper_trading.engine import account_summary
 from app.services.tracking.history import history, summarize
 
 
-def daily_report(db: Session, market: str) -> dict:
+def daily_report(db: Session, market: str, user_id: int | None = None) -> dict:
+    """Alerts and paper accounts are personal: only `user_id`'s are included, and none without one."""
     snaps = scan(db, market, include_indices=True)
     stocks = [s for s in snaps if not s["is_index"]]
     indices = [s for s in snaps if s["is_index"]]
@@ -39,8 +40,9 @@ def daily_report(db: Session, market: str) -> dict:
                      "target_1": s.get("target_1"), "explanation": (s.get("explanation") or "")[:240]})
     events = db.execute(select(AlertEvent, AlertRule, Instrument).join(AlertRule, AlertEvent.rule_id == AlertRule.id)
                         .join(Instrument, AlertRule.instrument_id == Instrument.id)
-                        .where(Instrument.market == market).order_by(AlertEvent.id.desc()).limit(20)).all()
-    accounts = [account_summary(db, a) for a in db.scalars(select(PaperAccount).where(PaperAccount.market == market))]
+                        .where(Instrument.market == market, AlertRule.user_id == user_id).order_by(AlertEvent.id.desc()).limit(20)).all()
+    accounts = [account_summary(db, a) for a in db.scalars(
+        select(PaperAccount).where(PaperAccount.market == market, PaperAccount.user_id == user_id))]
     track = summarize(history(db, market=market))
     return {
         "market": market, "market_name": MARKETS[market].name, "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M"),
