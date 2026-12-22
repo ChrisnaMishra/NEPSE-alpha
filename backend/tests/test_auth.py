@@ -2,8 +2,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.security import create_user, hash_password, verify_password
-from app.database.session import SessionLocal
-from app.models import User
 from tests.conftest import TEST_PASSWORD, TEST_USER
 
 
@@ -84,3 +82,25 @@ def test_second_user_can_be_created_without_disabling_first_user(client):
     db.close()
     assert second.username == "second"
     assert client.get("/api/markets").status_code == 200
+
+
+def test_paper_accounts_are_isolated_between_users(client):
+    from fastapi.testclient import TestClient
+    from app.database.session import SessionLocal
+    from app.core.security import create_user
+
+    created = client.post("/api/paper/accounts", json={"name": "private", "market": "NP"})
+    assert created.status_code == 201, created.text
+    account_id = created.json()["id"]
+
+    db = SessionLocal()
+    create_user(db, "second-user", "another long password")
+    db.close()
+    other = TestClient(client.app)
+    other.headers["X-Requested-With"] = "hub"
+    login = other.post("/api/auth/login", json={"username": "second-user", "password": "another long password"})
+    assert login.status_code == 200, login.text
+    assert other.get("/api/paper/accounts").json() == []
+    assert other.get(f"/api/paper/accounts/{account_id}").status_code == 404
+    assert other.get(f"/api/paper/accounts/{account_id}/orders").status_code == 404
+    assert other.get(f"/api/export/paper-orders.csv?account_id={account_id}").status_code == 404
