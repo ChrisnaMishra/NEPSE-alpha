@@ -49,7 +49,10 @@ def place_order(db: Session, account: PaperAccount, instrument: Instrument, side
     bar = latest_bar(db, instrument.id)
     if bar is None:
         raise OrderRejected("No recorded price for this instrument; order refused")
-    age = ((today or date.today()) - bar.date).days
+    current_date = today or date.today()
+    if bar.date > current_date:
+        raise OrderRejected(f"Latest recorded price is future-dated ({bar.date}); order refused")
+    age = (current_date - bar.date).days
     if age > settings.stale_after_days:
         raise OrderRejected(f"Latest price is {age} days old (limit {settings.stale_after_days}); order refused")
 
