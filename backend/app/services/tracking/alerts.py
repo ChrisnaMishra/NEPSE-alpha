@@ -56,8 +56,11 @@ def check(rule: AlertRule, df) -> tuple[bool, float | None, str]:
     raise ValueError(f"Unknown alert kind {k}")
 
 
-def evaluate_all(db: Session, instrument_ids: set[int] | None = None) -> dict:
-    rules = db.scalars(select(AlertRule).where(AlertRule.active == 1)).all()
+def evaluate_all(db: Session, instrument_ids: set[int] | None = None, user_id: int | None = None) -> dict:
+    query = select(AlertRule).where(AlertRule.active == 1)
+    if user_id is not None:
+        query = query.where(AlertRule.user_id == user_id)
+    rules = db.scalars(query).all()
     created = checked = 0
     frames = {}
     for rule in rules:
