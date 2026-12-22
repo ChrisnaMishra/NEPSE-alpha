@@ -13,7 +13,7 @@ from app.api.deps import require_instrument
 from app.api.routes import SYMBOL_PATTERN, MarketCode
 from app.core.security import require_user
 from app.database.session import get_db
-from app.models import AlertEvent, AlertRule, Holding, Instrument, PaperAccount, PaperOrder, User
+from app.models import AlertEvent, AlertRule, Holding, Instrument, PaperAccount, PaperOrder, User, User
 from app.services.reports.daily import daily_report, render_html, to_csv
 from app.services.tracking.alerts import KINDS, NEEDS_THRESHOLD, evaluate_all
 from app.services.tracking.history import backfill, history, record_current, summarize
@@ -88,8 +88,8 @@ def alert_kinds():
 
 
 @router.get("/alerts/rules")
-def alert_rules(db: Session = Depends(get_db)):
-    return [_rule(r) for r in db.scalars(select(AlertRule).order_by(AlertRule.id.desc()))]
+def alert_rules(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return [_rule(r) for r in db.scalars(select(AlertRule).where(AlertRule.user_id == user.id).order_by(AlertRule.id.desc()))]
 
 
 @router.post("/alerts/rules", status_code=201)
@@ -108,8 +108,8 @@ class RuleToggle(BaseModel):
 
 
 @router.patch("/alerts/rules/{rule_id}")
-def alert_rule_toggle(rule_id: int, body: RuleToggle, db: Session = Depends(get_db)):
-    r = db.get(AlertRule, rule_id)
+def alert_rule_toggle(rule_id: int, body: RuleToggle, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    r = db.scalar(select(AlertRule).where(AlertRule.id == rule_id, AlertRule.user_id == user.id))
     if r is None:
         raise HTTPException(404, "Rule not found")
     r.active = int(body.active)
@@ -118,8 +118,8 @@ def alert_rule_toggle(rule_id: int, body: RuleToggle, db: Session = Depends(get_
 
 
 @router.delete("/alerts/rules/{rule_id}", status_code=204)
-def alert_rule_delete(rule_id: int, db: Session = Depends(get_db)):
-    r = db.get(AlertRule, rule_id)
+def alert_rule_delete(rule_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    r = db.scalar(select(AlertRule).where(AlertRule.id == rule_id, AlertRule.user_id == user.id))
     if r is None:
         raise HTTPException(404, "Rule not found")
     db.delete(r)
@@ -138,21 +138,22 @@ def _events(db: Session, user_id: int, unread_only: bool = False, limit: int = 2
 
 
 @router.get("/alerts/events")
-def alert_events(unread_only: bool = False, limit: int = 200, db: Session = Depends(get_db)):
-    count = db.scalar(select(func.count()).select_from(AlertEvent).where(AlertEvent.read == 0))
-    return {"unread": count, "events": _events(db, unread_only, min(max(limit, 1), 1000))}
+def alert_events(unread_only: bool = False, limit: int = 200, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    count = db.scalar(select(func.count()).select_from(AlertEvent).join(AlertRule).where(AlertRule.user_id == user.id, AlertEvent.read == 0))
+    return {"unread": count, "events": _events(db, user.id, unread_only, min(max(limit, 1), 1000))}
 
 
 @router.post("/alerts/events/read")
-def alert_events_read(db: Session = Depends(get_db)):
-    db.execute(update(AlertEvent).where(AlertEvent.read == 0).values(read=1))
+def alert_events_read(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    owned_events = select(AlertEvent.id).join(AlertRule).where(AlertRule.user_id == user.id)
+    db.execute(update(AlertEvent).where(AlertEvent.id.in_(owned_events), AlertEvent.read == 0).values(read=1))
     db.commit()
     return {"ok": True}
 
 
 @router.post("/alerts/evaluate")
-def alert_evaluate(db: Session = Depends(get_db)):
-    return evaluate_all(db)
+def alert_evaluate(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return evaluate_all(db, user_id=user.id)
 
 
 # ---------- reports ----------
@@ -177,8 +178,8 @@ def export_history(market: MarketCode | None = None, db: Session = Depends(get_d
 
 
 @router.get("/export/paper-orders.csv")
-def export_paper_orders(account_id: int, db: Session = Depends(get_db)):
-    acct = db.get(PaperAccount, account_id)
+def export_paper_orders(account_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    acct = db.scalar(select(PaperAccount).where(PaperAccount.id == account_id, PaperAccount.user_id == user.id))
     if acct is None:
         raise HTTPException(404, "Account not found")
     rows = [{"order_id": o.id, "created_at": o.created_at.isoformat(), "symbol": o.instrument.symbol, "side": o.side,
@@ -198,7 +199,7 @@ def export_holdings(user: User = Depends(require_user), db: Session = Depends(ge
 
 
 @router.get("/export/alerts.csv")
-def export_alerts(db: Session = Depends(get_db)):
-    rows = _events(db, limit=10000)
+def export_alerts(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    rows = _events(db, user.id, limit=10000)
     return _csv(to_csv(rows, ["id", "market", "symbol", "kind", "bar_date", "message", "value", "data_status", "created_at"]),
                 "alerts.csv")
