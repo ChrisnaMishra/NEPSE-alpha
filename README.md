@@ -36,6 +36,13 @@ backtesting, **paper trading** and portfolio tracking.
 
 Full status: [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
+## Help build NEPSE Alpha
+
+Developers, testers and people who know the Nepali market are all welcome. Start with the
+[help wanted](https://github.com/ChrisnaMishra/NEPSE-alpha/labels/help%20wanted) and
+[good first issue](https://github.com/ChrisnaMishra/NEPSE-alpha/labels/good%20first%20issue) lists,
+then read [CONTRIBUTING.md](CONTRIBUTING.md). Real-money trading is out of scope.
+
 ## Quick start (Windows PowerShell, no Docker needed)
 
 Prerequisites: Python 3.11+ and Node.js 20+.
