@@ -1,7 +1,7 @@
 # AI and models
 
 ## What is implemented
-* **Signal engine** (`services/signals/engine.py`): deterministic multi-factor scoring.
+* **Signal engine** (`services/analytics/signals/engine.py`): deterministic multi-factor scoring.
   * Trend (40%): close vs SMA20/50/200.
   * Technical (35%): RSI zones, MACD histogram sign, 20-day rate of change.
   * Volume (10%): volume vs 20-day average, signed by day direction.
@@ -9,10 +9,10 @@
   * Composite >= 0.35 → BUY, <= -0.35 → SELL, else HOLD.
   * Levels: ATR(14)-based stop (2×ATR), targets (2× and 4×ATR).
   * `model_confidence` = factor agreement and strength (0-100). **Not a probability of profit.**
-* **Analyst team** (`services/ai_agents/team.py`): seven deterministic roles. The final analyst
+* **Analyst team** (`services/ai_assistant/team.py`): seven deterministic roles. The final analyst
   vetoes BUYs on non-pass data quality, Risk Manager rejection, concentration >20%, or price below SMA50.
-* **Assistant** (`services/ai_agents/assistant.py`): intent routing over stored data only.
-* **ML pipeline** (`services/ml/`), trained from the **Research → ML Lab** page or `POST /api/ml/train`.
+* **Assistant** (`services/ai_assistant/assistant.py`): intent routing over stored data only.
+* **ML pipeline** (`services/analytics/ml/`), trained from the **Research → ML Lab** page or `POST /api/ml/train`.
   * Target: P(close[t+h] > close[t]), h = 5 bars by default, **before costs**.
   * Features (13, all causal, tested): 1/5/20/60-bar returns, RSI14, MACD histogram / price,
     distance from SMA20/50/200, 20-day volatility, volume ratio, ATR / price, Bollinger position.
@@ -45,7 +45,7 @@
   * FinRL (MIT): reinforcement learning; high overfitting risk; research use only.
   * TradingAgents (Apache-2.0): multi-agent LLM framework; needs paid LLM API calls.
 * LLM: `LLM_PROVIDER=none`. A Claude Pro subscription does **not** include API access. An API
-  provider can be plugged into `services/ai_agents/llm.py` if you choose to pay for one.
+  provider can be plugged into `services/ai_assistant/llm.py` if you choose to pay for one.
 
 ## Leakage controls
 Indicators are causal (tested). The backtester fills at the next bar's open (tested). ML uses

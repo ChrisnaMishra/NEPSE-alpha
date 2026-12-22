@@ -16,10 +16,10 @@ import numpy as np
 import pandas as pd
 
 from app.core.fees import FeeModel, FlatBpsFeeModel
-from app.services.backtesting.engine import metrics
-from app.services.backtesting.strategies import STRATEGIES
-from app.services.indicators.core import atr
-from app.services.risk.sizing import position_size
+from app.services.analytics.backtesting.engine import metrics
+from app.services.analytics.backtesting.strategies import STRATEGIES
+from app.services.analytics.indicators.core import atr
+from app.services.risk_engine.sizing import position_size
 
 
 @dataclass

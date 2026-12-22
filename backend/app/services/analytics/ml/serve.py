@@ -11,8 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import MLModel
-from app.services.ml.features import FEATURES, build_features
-from app.services.ml.train import artifact_file
+from app.services.analytics.ml.features import FEATURES, build_features
+from app.services.analytics.ml.train import artifact_file
 
 _cache: dict[int, object] = {}
 

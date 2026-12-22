@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from app.database.session import SessionLocal  # noqa: E402
+from app.services.analytics.reports.daily import daily_report, render_html  # noqa: E402
 from app.services.market_data.calendars import load_into_memory  # noqa: E402
-from app.services.reports.daily import daily_report, render_html  # noqa: E402
 from app.services.tracking.alerts import evaluate_all  # noqa: E402
 from app.services.tracking.history import record_current  # noqa: E402
 

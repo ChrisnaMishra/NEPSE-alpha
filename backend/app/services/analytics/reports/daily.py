@@ -13,11 +13,11 @@ from sqlalchemy.orm import Session
 from app.core.config import REAL_TRADING_ENABLED, settings
 from app.core.markets import MARKETS
 from app.models import AlertEvent, AlertRule, Instrument, PaperAccount
+from app.services.analytics.ml.serve import predict_latest
+from app.services.analytics.signals.engine import generate_signal
+from app.services.analytics.signals.scanner import scan
 from app.services.market_data.storage import load_bars, provenance
-from app.services.ml.serve import predict_latest
 from app.services.paper_trading.engine import account_summary
-from app.services.signals.engine import generate_signal
-from app.services.signals.scanner import scan
 from app.services.tracking.history import history, summarize
 
 

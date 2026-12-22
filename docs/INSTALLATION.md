@@ -26,7 +26,7 @@ After `up`, create your login from the host with `DATABASE_URL` pointing at `loc
 
 ```powershell
 Copy-Item .env.example .env     # set POSTGRES_PASSWORD
-docker compose up --build
+docker compose --env-file .env -f infrastructure/docker-compose.yml up --build
 ```
 Dashboard: http://localhost:8080 · API: http://localhost:8000/docs.
 Seed demo data from the host (with the backend venv active):

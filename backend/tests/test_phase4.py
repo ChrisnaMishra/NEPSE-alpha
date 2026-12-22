@@ -3,7 +3,7 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
-from app.services.reports.daily import to_csv
+from app.services.analytics.reports.daily import to_csv
 from app.services.tracking.history import evaluate_record, summarize
 from tests.test_api import upload
 
@@ -64,8 +64,8 @@ def test_record_is_idempotent_and_backfill_never_overwrites(client):
 
 
 def test_backfill_uses_only_past_data(client):
+    from app.services.analytics.signals.engine import generate_signal
     from app.services.market_data.simulator import generate
-    from app.services.signals.engine import generate_signal
     upload(client, market="US", symbol="HIST2", days=200, drift=0.001)
     client.post("/api/history/backfill", json={"market": "US", "symbols": ["HIST2"], "bars": 40})
     rows = {r["as_of"]: r for r in client.get("/api/history/signals?symbol=HIST2").json()["rows"]}

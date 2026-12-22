@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from app.core.fees import FeeModel, FlatBpsFeeModel
-from app.services.backtesting.strategies import STRATEGIES, buy_and_hold
+from app.services.analytics.backtesting.strategies import STRATEGIES, buy_and_hold
 
 TRADING_DAYS = 252
 

@@ -17,7 +17,7 @@ React dashboard, tests, CI, Docker files, docs.
 7. ✅ Relative strength vs the market's primary index in the scanner.
 
 ### Phase 2 leftovers
-* Run `docker compose up` end to end once Docker is installed.
+* Run the Docker stack (`infrastructure/docker-compose.yml`) end to end once Docker is installed.
 * Verify NEPSE/NSE layouts against real downloaded files; adjust column aliases.
 * Password change endpoint/UI; audit log of logins and paper orders.
 

@@ -16,7 +16,7 @@ Owner: CTO role. Reviewed by: Security, Risk, QA roles.
 ## High-level layout
 
 ```
-frontend/ (React + TS + Vite + Tailwind + lightweight-charts)
+apps/web/ (React + TS + Vite + Tailwind + lightweight-charts)
     |  HTTP/JSON (Vite dev proxy /api -> :8000)
 backend/app/
     api/            FastAPI routers (thin: validate, call service, serialise)
@@ -27,18 +27,20 @@ backend/app/
     services/
         market_data/    provider interface, CSV + simulated + Alpha Vantage adapters,
                         storage (upsert/dedupe), data-quality checks, exchange calendars
-        indicators/     SMA, EMA, RSI(Wilder), MACD, Bollinger, ATR, volatility
-        signals/        rule-based multi-factor signal engine with data-quality gate
-        ai_agents/      7-role analyst workflow (deterministic) + optional LLM provider
-        ml/             causal features, walk-forward splits (purge gap), training vs
+        analytics/
+          indicators/   SMA, EMA, RSI(Wilder), MACD, Bollinger, ATR, volatility
+          signals/      rule-based multi-factor signal engine with data-quality gate
+          ml/           causal features, walk-forward splits (purge gap), training vs
                         baselines, promotion gate, hash-verified model serving
-        risk/           position sizing, stop/target, portfolio risk metrics
-        backtesting/    single-stock and multi-stock portfolio engines, next-bar fills, costs, metrics
+          backtesting/  single-stock and multi-stock portfolio engines, next-bar fills, costs, metrics
+          reports/      daily market report, printable HTML, CSV (formula-safe)
+        ai_assistant/   7-role analyst workflow (deterministic) + optional LLM provider
+        risk_engine/    position sizing, stop/target, portfolio risk metrics
         paper_trading/  virtual account, orders, fills, stale-price guard
         portfolio/      holdings, valuation, exposure
         tracking/       signal history + outcome evaluation, alert rules/evaluation
-        reports/        daily market report, printable HTML, CSV (formula-safe)
     alembic/        migrations
+infrastructure/ docker-compose stack
 quant/          research notebooks/strategies/models live here (not imported by the app)
 data/imports    user CSV drops; data/samples sample CSV format
 ```
@@ -49,8 +51,8 @@ data/imports    user CSV drops; data/samples sample CSV format
 2. Router loads bars from `price_bars` via `market_data.storage`.
 3. `market_data.quality.assess()` returns a quality report. If status is `fail`, the
    engine returns `NO_SIGNAL` with the reasons. No signal is ever generated from bad data.
-4. `indicators` compute features using only bars up to and including the signal bar.
-5. `signals.engine` scores technical / trend / volume / (fundamental if available),
+4. `analytics.indicators` compute features using only bars up to and including the signal bar.
+5. `analytics.signals.engine` scores technical / trend / volume / (fundamental if available),
    derives entry zone, ATR stop, targets, R:R, and invalidation conditions.
 6. Response carries `data_status` of the underlying bars (e.g. `simulated`).
 

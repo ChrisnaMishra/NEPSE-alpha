@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Instrument, WatchlistItem
-from app.services.indicators.core import compute_all
+from app.services.analytics.indicators.core import compute_all
 from app.services.market_data.storage import load_bars
 
 

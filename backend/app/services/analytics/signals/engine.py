@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from app.services.indicators.core import compute_all
+from app.services.analytics.indicators.core import compute_all
 from app.services.market_data.quality import assess
 
 MIN_BARS = 60

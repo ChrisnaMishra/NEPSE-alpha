@@ -8,11 +8,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Instrument
+from app.services.analytics.ml.serve import predict_latest
+from app.services.analytics.signals.engine import generate_signal
+from app.services.analytics.signals.scanner import scan, snapshot
 from app.services.market_data.storage import load_bars, provenance
-from app.services.ml.serve import predict_latest
 from app.services.portfolio.service import portfolio_summary
-from app.services.signals.engine import generate_signal
-from app.services.signals.scanner import scan, snapshot
 
 HELP = ("I can answer from stored data: 'strongest momentum', 'technical setups', 'why <SYMBOL>', "
         "'risk of my portfolio', 'compare <SYM1> <SYM2>', 'explain <SYMBOL>'.")

@@ -21,9 +21,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import Instrument, SignalRecord
+from app.services.analytics.ml.serve import predict_latest
+from app.services.analytics.signals.engine import MIN_BARS, generate_signal
 from app.services.market_data.storage import load_bars, provenance
-from app.services.ml.serve import predict_latest
-from app.services.signals.engine import MIN_BARS, generate_signal
 
 HORIZONS = (5, 20)
 KEEP = ["action", "as_of", "close", "entry_zone", "stop_loss", "target_1", "target_2", "model_confidence",

@@ -3,7 +3,7 @@ import pytest
 
 from app.core.config import REAL_TRADING_ENABLED, settings
 from app.core.fees import IndiaDeliveryFeeModel, NepseFeeModel, USFeeModel
-from app.services.risk.sizing import max_drawdown, position_size
+from app.services.risk_engine.sizing import max_drawdown, position_size
 
 
 def test_real_trading_is_disabled():
