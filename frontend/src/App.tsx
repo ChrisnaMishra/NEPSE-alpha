@@ -70,8 +70,8 @@ export default function App() {
           {navOpen && <div className="md:hidden fixed inset-0 z-10 bg-black/60" onClick={() => setNavOpen(false)} aria-hidden />}
           <aside className={`${navOpen ? "flex" : "hidden"} md:flex fixed md:static z-20 inset-y-0 left-0 w-52 shrink-0 flex-col bg-ink-900 border-r border-ink-800`}>
             <div className="px-4 py-3 border-b border-ink-800">
-              <div className="text-[13px] font-bold tracking-wide">AI TRADING</div>
-              <div className="text-[10px] text-ink-500 tracking-[0.2em]">INTELLIGENCE HUB</div>
+              <div className="text-[13px] font-bold tracking-wide">NEPSE</div>
+              <div className="text-[10px] text-ink-500 tracking-[0.2em]">ALPHA</div>
             </div>
             <nav className="flex-1 overflow-y-auto py-2">
               {NAV.map(([to, label]) => (

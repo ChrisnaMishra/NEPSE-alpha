@@ -1,7 +1,7 @@
 """Refresh US end-of-day data from Alpha Vantage for every US watchlist symbol.
 
 Schedule with Windows Task Scheduler (daily after US close), e.g.:
-  schtasks /Create /SC DAILY /ST 07:00 /TN HubRefresh /TR "C:\\dev\\hub\\backend\\.venv\\Scripts\\python.exe C:\\dev\\hub\\scripts\\refresh_eod.py"
+  schtasks /Create /SC DAILY /ST 07:00 /TN NepseEOD /TR "C:\\dev\\nepse\\backend\\.venv\\Scripts\\python.exe C:\\dev\\nepse\\scripts\\refresh_eod.py"
 """
 from __future__ import annotations
 

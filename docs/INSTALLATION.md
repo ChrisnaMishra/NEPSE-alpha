@@ -45,7 +45,7 @@ alembic upgrade head
 
 ## Windows path-length note
 Very deep folders can exceed Windows' 260-character path limit and break `pip`/`venv`.
-Keep the project at a short path such as `C:\dev\ai-trading-intelligence-hub`, or enable
+Keep the project at a short path such as `C:\dev\NEPSE-alpha`, or enable
 long paths (Group Policy "Enable Win32 long paths").
 
 ## Daily end-of-day run (optional)
@@ -55,7 +55,7 @@ It uses stored data only and places no orders. To run it every weekday evening w
 Task Scheduler (adjust the paths and time):
 
 ```powershell
-schtasks /Create /TN "TradingHub daily run" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 19:00 /TR "C:\path\to\venv\Scripts\python.exe C:\path\to\ai-trading-intelligence-hub\scripts\daily_run.py"
+schtasks /Create /TN "NEPSE Alpha daily run" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 19:00 /TR "C:\path\to\venv\Scripts\python.exe C:\path\to\NEPSE-alpha\scripts\daily_run.py"
 ```
 
 NEPSE trades Sunday–Thursday, so for Nepal-only use pick `SUN,MON,TUE,WED,THU`.
