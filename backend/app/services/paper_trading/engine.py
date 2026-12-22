@@ -17,12 +17,12 @@ class OrderRejected(ValueError):
     pass
 
 
-def create_account(db: Session, name: str, market: str, initial_cash: float | None = None) -> PaperAccount:
+def create_account(db: Session, user_id: int, name: str, market: str, initial_cash: float | None = None) -> PaperAccount:
     m = get_market(market)
     cash = float(initial_cash if initial_cash is not None else settings.paper_initial_capital)
     if cash <= 0:
         raise ValueError("initial cash must be positive")
-    acct = PaperAccount(name=name, market=m.code, currency=m.currency, initial_cash=cash, cash=cash)
+    acct = PaperAccount(user_id=user_id, name=name, market=m.code, currency=m.currency, initial_cash=cash, cash=cash)
     db.add(acct)
     db.commit()
     return acct
