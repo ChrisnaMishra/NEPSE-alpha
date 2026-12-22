@@ -13,7 +13,7 @@ The frontend is configured as an installable Progressive Web App (PWA):
 From the repository root:
 
 ```bash
-cd frontend
+cd apps/web
 npm ci
 npm run dev
 ```
@@ -27,7 +27,7 @@ npm ci
 npm run build
 ```
 
-Serve the generated `frontend/dist` directory over HTTPS and route API requests to the backend under the same origin at `/api`. A production deployment must use HTTPS for browser installation and service-worker support.
+Serve the generated `apps/web/dist` directory over HTTPS and route API requests to the backend under the same origin at `/api`. A production deployment must use HTTPS for browser installation and service-worker support.
 
 ## Install on Android
 

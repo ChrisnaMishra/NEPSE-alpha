@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from app.services.indicators.core import rsi, sma
+from app.services.analytics.indicators.core import rsi, sma
 
 
 def sma_crossover(df: pd.DataFrame, fast: int = 20, slow: int = 50) -> pd.Series:

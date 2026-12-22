@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pandas as pd
 
-from app.services.indicators.core import compute_all
-from app.services.risk.sizing import historical_var, max_drawdown, position_size
-from app.services.signals.engine import generate_signal
+from app.services.analytics.indicators.core import compute_all
+from app.services.analytics.signals.engine import generate_signal
+from app.services.risk_engine.sizing import historical_var, max_drawdown, position_size
 
 
 def _report(role, findings, evidence, risks, limitations, rec):

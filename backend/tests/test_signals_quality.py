@@ -3,10 +3,10 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
+from app.services.analytics.signals.engine import generate_signal
 from app.services.market_data.base import ProviderError, normalise_ohlcv
 from app.services.market_data.quality import assess
 from app.services.market_data.simulator import generate
-from app.services.signals.engine import generate_signal
 
 
 def trending(days=300, step=0.004):
@@ -27,7 +27,7 @@ def test_uptrend_scores_positive_with_long_levels():
 
 
 def test_buy_when_factors_align():
-    from app.services.signals import engine
+    from app.services.analytics.signals import engine
     row = pd.Series({"close": 110.0, "sma20": 105.0, "sma50": 100.0, "sma200": 90.0, "rsi14": 60.0,
                      "macd_hist": 0.5, "roc20": 0.06})
     trend, _ = engine.score_trend(row)

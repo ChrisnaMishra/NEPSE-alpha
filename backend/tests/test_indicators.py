@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.services.indicators.core import atr, bollinger, ema, macd, rsi, sma
+from app.services.analytics.indicators.core import atr, bollinger, ema, macd, rsi, sma
 
 
 def s(vals):

@@ -25,10 +25,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import BACKEND_DIR
 from app.models import Instrument, MLModel
+from app.services.analytics.ml.features import FEATURES, dataset
+from app.services.analytics.ml.walkforward import walk_forward_splits
+from app.services.analytics.signals import engine
 from app.services.market_data.storage import load_bars
-from app.services.ml.features import FEATURES, dataset
-from app.services.ml.walkforward import walk_forward_splits
-from app.services.signals import engine
 
 MODEL_DIR = Path(os.getenv("MODEL_DIR") or BACKEND_DIR / "model_store")
 MIN_OOS_SAMPLES = 300

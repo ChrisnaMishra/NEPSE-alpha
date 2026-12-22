@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Holding
 from app.services.market_data.storage import load_bars
-from app.services.risk.sizing import historical_var
+from app.services.risk_engine.sizing import historical_var
 
 
 def portfolio_summary(db: Session, user_id: int) -> dict:

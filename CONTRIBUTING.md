@@ -14,7 +14,7 @@ Please do not post passwords, API keys, or exchange data you are not allowed to 
 6. Run before pushing:
    ```powershell
    cd backend; ruff check app tests; pytest -q
-   cd ..\frontend; npx tsc -b; npx vitest run
+   cd ..\apps\web; npx tsc -b; npx vitest run
    ```
 7. New dependency? Record licence, maintenance status and Python-version support in the PR.
 8. Database change? Add an Alembic migration: `alembic revision --autogenerate -m "<msg>"`.

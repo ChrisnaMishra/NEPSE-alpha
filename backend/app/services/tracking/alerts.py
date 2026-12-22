@@ -12,9 +12,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import AlertEvent, AlertRule
-from app.services.indicators.core import rsi
+from app.services.analytics.indicators.core import rsi
+from app.services.analytics.signals.engine import generate_signal
 from app.services.market_data.storage import load_bars
-from app.services.signals.engine import generate_signal
 
 KINDS = {
     "price_above": "Close rises above threshold",

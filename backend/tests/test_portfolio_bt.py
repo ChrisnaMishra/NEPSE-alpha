@@ -3,7 +3,7 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
-from app.services.backtesting.portfolio import PortfolioConfig, run_portfolio_backtest, simulate_portfolio
+from app.services.analytics.backtesting.portfolio import PortfolioConfig, run_portfolio_backtest, simulate_portfolio
 from app.services.market_data.simulator import generate
 from tests.test_api import upload
 
@@ -42,7 +42,7 @@ def test_risk_sizing_uses_atr_stop():
     # No ATR for the first 14 bars, so the first entry happens once ATR exists; risk <= 1% of equity
     assert res["open_positions"]
     pos = res["open_positions"][0]
-    from app.services.indicators.core import atr
+    from app.services.analytics.indicators.core import atr
     i = list(f["date"].astype(str)).index(pos["entry_date"])
     a = atr(f, 14).iloc[i - 1]
     assert pos["quantity"] * 2 * a <= 1000 + 1e-6

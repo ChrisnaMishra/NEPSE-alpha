@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from app.services.indicators.core import compute_all
+from app.services.analytics.indicators.core import compute_all
 
 FEATURES = [
     "ret_1", "ret_5", "ret_20", "ret_60", "rsi14", "macd_hist_pct", "dist_sma20", "dist_sma50",

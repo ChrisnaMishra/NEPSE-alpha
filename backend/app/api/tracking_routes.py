@@ -14,7 +14,7 @@ from app.api.routes import SYMBOL_PATTERN, MarketCode
 from app.core.security import require_user
 from app.database.session import get_db
 from app.models import AlertEvent, AlertRule, Holding, Instrument, PaperAccount, PaperOrder, User
-from app.services.reports.daily import daily_report, render_html, to_csv
+from app.services.analytics.reports.daily import daily_report, render_html, to_csv
 from app.services.tracking.alerts import KINDS, NEEDS_THRESHOLD, evaluate_all
 from app.services.tracking.history import backfill, history, record_current, summarize
 

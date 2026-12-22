@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from app.core.fees import FlatBpsFeeModel
-from app.services.backtesting.engine import BacktestConfig, metrics, run_backtest, simulate
+from app.services.analytics.backtesting.engine import BacktestConfig, metrics, run_backtest, simulate
 from app.services.market_data.simulator import generate
 
 

@@ -16,11 +16,15 @@ from app.core.markets import MARKETS, market_session
 from app.core.security import require_user
 from app.database.session import get_db
 from app.models import CorporateAction, ExchangeHoliday, Holding, Instrument, MLModel, PaperAccount, PaperOrder, User, WatchlistItem
-from app.services.ai_agents.assistant import answer
-from app.services.ai_agents.team import run_team
-from app.services.backtesting.engine import BacktestConfig, run_backtest
-from app.services.backtesting.portfolio import PortfolioConfig, run_portfolio_backtest
-from app.services.backtesting.strategies import STRATEGIES
+from app.services.ai_assistant.assistant import answer
+from app.services.ai_assistant.team import run_team
+from app.services.analytics.backtesting.engine import BacktestConfig, run_backtest
+from app.services.analytics.backtesting.portfolio import PortfolioConfig, run_portfolio_backtest
+from app.services.analytics.backtesting.strategies import STRATEGIES
+from app.services.analytics.ml.serve import predict_latest
+from app.services.analytics.ml.train import train_market
+from app.services.analytics.signals.engine import generate_signal
+from app.services.analytics.signals.scanner import benchmark_instrument, scan, snapshot
 from app.services.market_data.base import ProviderError
 from app.services.market_data.bulk import import_bulk
 from app.services.market_data.calendars import import_csv as import_holiday_csv
@@ -31,12 +35,8 @@ from app.services.market_data.quality import assess
 from app.services.market_data.refresh import refresh_us
 from app.services.market_data.registry import provider_status
 from app.services.market_data.storage import load_bars, provenance, upsert_series
-from app.services.ml.serve import predict_latest
-from app.services.ml.train import train_market
 from app.services.paper_trading.engine import OrderRejected, account_summary, create_account, place_order
 from app.services.portfolio.service import portfolio_summary
-from app.services.signals.engine import generate_signal
-from app.services.signals.scanner import benchmark_instrument, scan, snapshot
 from app.services.tracking.alerts import evaluate_all
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_user)])

@@ -61,7 +61,7 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 ```powershell
 # 2. Frontend (second terminal)
-cd frontend
+cd apps\web
 npm install
 npm run dev
 ```
@@ -74,7 +74,7 @@ macOS/Linux: use `source .venv/bin/activate` and `python ../scripts/seed_demo.py
 
 ```powershell
 cd backend; pytest -q; ruff check app tests
-cd ..\frontend; npx tsc -b; npx vitest run
+cd ..\apps\web; npx tsc -b; npx vitest run
 ```
 
 ## Using real data

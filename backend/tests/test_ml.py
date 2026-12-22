@@ -4,10 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from app.services.ml import serve
-from app.services.ml.features import FEATURES, add_label, build_features
-from app.services.ml.train import gate
-from app.services.ml.walkforward import walk_forward_splits
+from app.services.analytics.ml import serve
+from app.services.analytics.ml.features import FEATURES, add_label, build_features
+from app.services.analytics.ml.train import gate
+from app.services.analytics.ml.walkforward import walk_forward_splits
 
 
 def bars_from_returns(rets: np.ndarray, volume: np.ndarray, end: date | None = None) -> pd.DataFrame:
@@ -123,7 +123,7 @@ def test_planted_signal_is_learned_and_served(client):
     # Tampered artifact is refused and the signal falls back to the heuristic.
     from app.database.session import SessionLocal
     from app.models import MLModel
-    from app.services.ml.train import artifact_file
+    from app.services.analytics.ml.train import artifact_file
     db = SessionLocal()
     path = artifact_file(db.get(MLModel, body["id"]))
     db.close()
