@@ -13,13 +13,17 @@
 * Input validation: Pydantic models with bounds; symbol regex `^[A-Za-z0-9\-\.&_]{1,32}$`;
   CSV uploads capped at 10 MB and parsed as data only.
 * SQL access goes through SQLAlchemy (parameterised).
-* CORS limited to the configured dev origins; methods GET/POST/DELETE only.
+* CORS limited to the configured dev origins; methods GET/POST/PATCH/DELETE.
 * Docker binds ports to `127.0.0.1` only. Containers run as non-root.
 * Dependency checks: `pip-audit -r backend/requirements.txt` and `npm audit` (both run in CI).
 
-## Known gaps (still keep it on localhost)
+## Data ownership and remaining deployment controls
 
-**Multi-user access is now fail-closed.** User creation rejects a second account, and authenticated API access returns HTTP 503 if the database already contains another account. This is a temporary single-trusted-user safety lock, not multi-user isolation. Holdings, watchlists, paper accounts, alert rules/events and signal history still need owner IDs, per-user query filters, a data-preserving migration and cross-user authorization tests. Do not expose the app publicly.
-* Single user/role only; no role-based authorization yet (needed if multi-user is added).
+Personal data now carries an owner foreign key: holdings, watchlist items, paper accounts and alert rules. Portfolio, watchlist, paper-account/order, alert-event and CSV-export routes filter by the authenticated owner; child paper positions and orders are reachable only through an owned paper account. Alert evaluation is scoped to the owner as well. Market instruments, price bars and recorded signal history remain shared market data, not private portfolio records.
+
+Alembic migration 0005 creates the auth tables where absent, adds owner keys, and assigns legacy personal rows only when exactly one existing user can be identified. It deliberately aborts when existing personal data cannot be attributed safely; back up the database and resolve ownership before retrying. Cross-user authorization tests cover paper accounts, holdings, watchlists and alert rules.
+
+**Do not expose the app publicly until the latest CI run passes and a deployment-specific migration/backup has been rehearsed.**
+* No role-based authorization yet; global reference-data administration is not separated from ordinary authenticated users.
 * No HTTPS termination bundled; set `COOKIE_SECURE=true` behind an HTTPS proxy.
 * No general API rate limiting or audit log yet (login lockout only).
