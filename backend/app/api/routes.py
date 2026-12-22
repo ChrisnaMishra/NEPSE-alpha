@@ -522,6 +522,10 @@ def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_
         if wanted and inst.symbol not in wanted:
             continue
         source_df = load_bars(db, inst)
+        if source_df.empty:
+            if wanted:
+                quality_failures.append(f"{inst.symbol}: no price history")
+            continue
         quality = assess(source_df, req.market, stale_after_days=settings.stale_after_days)
         if quality["status"] == "fail":
             quality_failures.append(f"{inst.symbol}: {'; '.join(quality['issues'])}")
