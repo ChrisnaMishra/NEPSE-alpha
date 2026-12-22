@@ -3,6 +3,9 @@
 Multi-market (NEPSE · NSE/BSE · NYSE/NASDAQ) market analysis, screening, signals,
 backtesting, **paper trading** and portfolio tracking.
 
+**[Try the live demo](https://nepse-alpha-demo.onrender.com)**: view only, no sign-up, made-up stocks. It sleeps when nobody
+is using it, so the first visit can take about a minute.
+
 > **Real-money execution is disabled by design.** No broker integration exists. Everything
 > here is for education and research, not investment advice.
 
