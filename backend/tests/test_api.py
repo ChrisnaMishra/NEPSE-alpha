@@ -92,6 +92,13 @@ def test_paper_rejects_stale_price(client):
     assert r.status_code == 422 and "days old" in r.json()["detail"]
 
 
+def test_paper_rejects_future_dated_price(client):
+    upload(client, symbol="FUTURE", end=date.today() + timedelta(days=10))
+    aid = client.post("/api/paper/accounts", json={"name": "future test", "market": "NP"}).json()["id"]
+    r = client.post(f"/api/paper/accounts/{aid}/orders", json={"symbol": "FUTURE", "side": "BUY", "quantity": 10})
+    assert r.status_code == 422 and "future-dated" in r.json()["detail"]
+
+
 def test_portfolio_and_watchlist(client):
     upload(client)
     assert client.post("/api/portfolio/holdings", json={"market": "NP", "symbol": "DEMO-NP1", "quantity": 100,
