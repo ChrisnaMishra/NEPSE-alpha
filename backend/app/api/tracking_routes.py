@@ -13,7 +13,7 @@ from app.api.deps import require_instrument
 from app.api.routes import SYMBOL_PATTERN, MarketCode
 from app.core.security import require_user
 from app.database.session import get_db
-from app.models import AlertEvent, AlertRule, Holding, Instrument, PaperAccount, PaperOrder
+from app.models import AlertEvent, AlertRule, Holding, Instrument, PaperAccount, PaperOrder, User
 from app.services.reports.daily import daily_report, render_html, to_csv
 from app.services.tracking.alerts import KINDS, NEEDS_THRESHOLD, evaluate_all
 from app.services.tracking.history import backfill, history, record_current, summarize
@@ -93,13 +93,13 @@ def alert_rules(db: Session = Depends(get_db)):
 
 
 @router.post("/alerts/rules", status_code=201)
-def alert_rule_create(body: AlertRuleIn, db: Session = Depends(get_db)):
+def alert_rule_create(body: AlertRuleIn, user: User = Depends(require_user), db: Session = Depends(get_db)):
     inst = require_instrument(db, body.market, body.symbol)
-    r = AlertRule(instrument_id=inst.id, kind=body.kind,
+    r = AlertRule(user_id=user.id, instrument_id=inst.id, kind=body.kind,
                   threshold=None if body.kind not in NEEDS_THRESHOLD else body.threshold, note=body.note)
     db.add(r)
     db.commit()
-    evaluate_all(db, {inst.id})
+    evaluate_all(db, {inst.id}, user_id=user.id)
     return _rule(r)
 
 
@@ -126,9 +126,9 @@ def alert_rule_delete(rule_id: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-def _events(db: Session, unread_only: bool = False, limit: int = 200) -> list[dict]:
+def _events(db: Session, user_id: int, unread_only: bool = False, limit: int = 200) -> list[dict]:
     q = (select(AlertEvent, AlertRule, Instrument).join(AlertRule, AlertEvent.rule_id == AlertRule.id)
-         .join(Instrument, AlertRule.instrument_id == Instrument.id))
+         .join(Instrument, AlertRule.instrument_id == Instrument.id).where(AlertRule.user_id == user_id))
     if unread_only:
         q = q.where(AlertEvent.read == 0)
     rows = db.execute(q.order_by(AlertEvent.id.desc()).limit(limit)).all()
@@ -191,9 +191,9 @@ def export_paper_orders(account_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/export/holdings.csv")
-def export_holdings(db: Session = Depends(get_db)):
+def export_holdings(user: User = Depends(require_user), db: Session = Depends(get_db)):
     rows = [{"market": h.instrument.market, "symbol": h.instrument.symbol, "quantity": h.quantity, "avg_price": h.avg_price}
-            for h in db.scalars(select(Holding))]
+            for h in db.scalars(select(Holding).where(Holding.user_id == user.id))]
     return _csv(to_csv(rows, ["market", "symbol", "quantity", "avg_price"]), "holdings.csv")
 
 
