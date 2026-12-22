@@ -1,0 +1,10 @@
+# Render Blueprint for the public view-only demo. See docs/PUBLIC_DEMO.md.
+services:
+  - type: web
+    name: nepse-alpha-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infrastructure/demo.Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass

@@ -2,7 +2,7 @@
 
 | Symptom | Fix |
 |---|---|
-| Login page says no user exists | `cd backend; python ..\scripts\create_user.py yourname` |
+| Login page says no user exists | Open the app on the computer that runs it and create the login on the page, or run: `cd backend; python ..\scripts\create_user.py yourname` |
 | "Too many failed attempts" | Wait 5 minutes (lockout after 5 wrong passwords). |
 | Forgot password | Stop the app, delete the user row (or the DB in dev) and run `create_user.py` again. |
 | API returns 403 "Missing CSRF header" | Call the API with header `X-Requested-With: hub` (the dashboard does this). |

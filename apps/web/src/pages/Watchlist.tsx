@@ -15,7 +15,7 @@ export default function Watchlist() {
   }
   return (
     <div className="space-y-3">
-      <Card title="Add to watchlist">
+      <Card className="edit-only" title="Add to watchlist">
         <div className="flex flex-wrap gap-2 items-end"><SymbolPicker value={sym} onChange={setSym} />
           <input className="input" placeholder="Note" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
           <button className="btn" disabled={!sym} onClick={add}>Add</button></div>
@@ -27,7 +27,7 @@ export default function Watchlist() {
             <td className={`num ${toneClass(i.snapshot?.change_pct)}`}>{fmt.pct(i.snapshot?.change_pct)}</td><td className="num">{fmt.num(i.snapshot?.rsi14, 1)}</td>
             <td className={`num ${toneClass(i.snapshot?.roc20)}`}>{fmt.pct(i.snapshot?.roc20, 1)}</td><td>{i.snapshot?.trend ?? "—"}</td><td className="text-ink-300">{i.note}</td>
             <td><StatusBadge status={i.snapshot?.data_status} /></td><td className="text-ink-500">{i.snapshot?.date}</td>
-            <td><button className="text-ink-500 hover:text-down" onClick={async () => { await api.del(`/watchlist/${i.id}`); w.reload(); }}>remove</button></td></tr>)}
+            <td><button className="edit-only text-ink-500 hover:text-down" onClick={async () => { await api.del(`/watchlist/${i.id}`); w.reload(); }}>remove</button></td></tr>)}
         </tbody></table> : <Empty>Empty.</Empty>}
       </Card>
     </div>

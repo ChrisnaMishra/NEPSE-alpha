@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import require_instrument
 from app.api.routes import SYMBOL_PATTERN, MarketCode
-from app.core.security import require_user
+from app.core.security import require_admin, require_user
 from app.database.session import get_db
 from app.models import AlertEvent, AlertRule, Holding, Instrument, PaperAccount, PaperOrder, User
 from app.services.analytics.reports.daily import daily_report, render_html, to_csv
@@ -38,12 +38,12 @@ class BackfillRequest(BaseModel):
     bars: int = Field(250, ge=5, le=750)
 
 
-@router.post("/history/record")
+@router.post("/history/record", dependencies=[Depends(require_admin)])
 def history_record(req: RecordRequest, db: Session = Depends(get_db)):
     return record_current(db, req.market, req.symbols or None)
 
 
-@router.post("/history/backfill")
+@router.post("/history/backfill", dependencies=[Depends(require_admin)])
 def history_backfill(req: BackfillRequest, db: Session = Depends(get_db)):
     return backfill(db, req.market, req.symbols or None, req.bars)
 
@@ -159,15 +159,15 @@ def alert_evaluate(user: User = Depends(require_user), db: Session = Depends(get
 # ---------- reports ----------
 # registered before the JSON route so "US.html" is not parsed as a market code
 @router.get("/reports/daily/{market}.html", response_class=HTMLResponse)
-def report_daily_html(market: MarketCode, db: Session = Depends(get_db)):
-    return HTMLResponse(render_html(daily_report(db, market)),
+def report_daily_html(market: MarketCode, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return HTMLResponse(render_html(daily_report(db, market, user.id)),
                         headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
                                  "Cache-Control": "no-store"})
 
 
 @router.get("/reports/daily/{market}")
-def report_daily(market: MarketCode, db: Session = Depends(get_db)):
-    return daily_report(db, market)
+def report_daily(market: MarketCode, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return daily_report(db, market, user.id)
 
 
 # ---------- CSV exports ----------

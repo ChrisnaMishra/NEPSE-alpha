@@ -31,7 +31,7 @@ export default function Alerts() {
 
   return (
     <div className="space-y-3">
-      <Card title={`New alert · ${market}`}>
+      <Card className="edit-only" title={`New alert · ${market}`}>
         <div className="flex flex-wrap gap-2 items-end">
           <label className="field">Symbol<SymbolPicker value={symbol} onChange={setSymbol} /></label>
           <label className="field">Condition<select className="input" value={kind} onChange={(e) => setKind(e.target.value)}>
@@ -40,12 +40,12 @@ export default function Alerts() {
           <label className="field">Note<input className="input w-48" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           <button className="btn" disabled={!symbol || (needs && !threshold)} onClick={add}>Add alert</button>
         </div>
-        <p className="text-[11px] text-ink-500 mt-2">Alerts are checked on the latest <b>stored</b> daily bar, automatically after every data import, or with “Check now”. They show here only; nothing is emailed or sent.</p>
+        <p className="text-[11px] text-ink-500 mt-2">Alerts are checked on the latest <b>stored</b> daily bar, automatically after every data import, or with “Check now”. They show here, and as pop-ups if you turn them on in Settings. Nothing is emailed.</p>
         <div className="mt-2"><ErrorBox error={err} /></div>
       </Card>
       <Card title={`Triggered · ${events.data?.unread ?? 0} unread`} right={<div className="flex gap-2">
-        <button className="btn-ghost text-[11px] py-0.5" onClick={() => act(() => api.post("/alerts/evaluate", {}))}>Check now</button>
-        <button className="btn-ghost text-[11px] py-0.5" onClick={() => act(() => api.post("/alerts/events/read", {}))}>Mark all read</button>
+        <button className="edit-only btn-ghost text-[11px] py-0.5" onClick={() => act(() => api.post("/alerts/evaluate", {}))}>Check now</button>
+        <button className="edit-only btn-ghost text-[11px] py-0.5" onClick={() => act(() => api.post("/alerts/events/read", {}))}>Mark all read</button>
         <a className="btn-ghost text-[11px] py-0.5" href="/api/export/alerts.csv">CSV</a></div>}>
         {events.data?.events.length ? <table className="data"><thead><tr><th>Bar date</th><th>Market</th><th>Symbol</th><th>Message</th><th>Data</th></tr></thead><tbody>
           {events.data.events.map((e) => <tr key={e.id} className={e.read ? "text-ink-500" : "font-semibold"}><td>{e.bar_date}</td><td>{e.market}</td><td>{e.symbol}</td>
@@ -56,7 +56,7 @@ export default function Alerts() {
         {rules.data?.length ? <table className="data"><thead><tr><th>Market</th><th>Symbol</th><th>Condition</th><th>Threshold</th><th>Note</th><th>Status</th><th></th></tr></thead><tbody>
           {rules.data.map((r) => <tr key={r.id}><td>{r.market}</td><td>{r.symbol}</td><td>{r.description}</td><td className="num">{r.threshold ?? "—"}</td><td>{r.note}</td>
             <td>{r.active ? <span className="text-up">active</span> : <span className="text-ink-500">paused</span>}</td>
-            <td className="flex gap-1"><button className="btn-ghost text-[11px] py-0" onClick={() => act(() => api.patch(`/alerts/rules/${r.id}`, { active: !r.active }))}>{r.active ? "Pause" : "Resume"}</button>
+            <td className="edit-only flex gap-1"><button className="btn-ghost text-[11px] py-0" onClick={() => act(() => api.patch(`/alerts/rules/${r.id}`, { active: !r.active }))}>{r.active ? "Pause" : "Resume"}</button>
               <button className="btn-ghost text-[11px] py-0 text-down" onClick={() => act(() => api.del(`/alerts/rules/${r.id}`))}>Delete</button></td></tr>)}
         </tbody></table> : <Empty>No alert rules yet.</Empty>}
       </Card>

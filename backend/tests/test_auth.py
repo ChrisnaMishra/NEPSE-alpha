@@ -22,7 +22,9 @@ def test_short_password_rejected():
 def test_protected_routes_need_login(anon_client):
     assert anon_client.get("/api/health").status_code == 200
     assert anon_client.get("/api/markets").status_code == 401
-    assert anon_client.get("/api/auth/status").json() == {"authenticated": False, "username": None, "user_exists": True}
+    assert anon_client.get("/api/auth/status").json() == {
+        "authenticated": False, "username": None, "role": None, "must_change_password": False,
+        "user_exists": True, "can_create_user": False, "demo": False}
 
 
 def test_login_logout_cycle(anon_client):
@@ -136,3 +138,61 @@ def test_holdings_watchlist_and_alerts_are_isolated_between_users(client):
     assert other.delete(f"/api/watchlist/{watch.json()['id']}").status_code == 404
     assert other.patch(f"/api/alerts/rules/{alert.json()['id']}", json={"active": False}).status_code == 404
     assert other.delete(f"/api/alerts/rules/{alert.json()['id']}").status_code == 404
+
+
+def test_reports_scanner_analysts_and_assistant_use_only_own_data(client):
+    from tests.test_api import upload
+
+    upload(client, symbol="SHARED1")
+    body = {"market": "NP", "symbol": "SHARED1"}
+    assert client.post("/api/paper/accounts", json={"name": "secret account", "market": "NP"}).status_code == 201
+    assert client.post("/api/portfolio/holdings", json={**body, "quantity": 10, "avg_price": 100}).status_code == 201
+    assert client.post("/api/watchlist", json=body).status_code == 201
+    assert client.post("/api/alerts/rules", json={**body, "kind": "price_above", "threshold": 0.01}).status_code == 201
+
+    db = SessionLocal()
+    create_user(db, "outsider", "another long password")
+    db.close()
+    other = TestClient(client.app)
+    other.headers["X-Requested-With"] = "hub"
+    assert other.post("/api/auth/login", json={"username": "outsider", "password": "another long password"}).status_code == 200
+
+    def personal(c):
+        report = c.get("/api/reports/daily/NP").json()
+        scan = c.post("/api/scanner", json={"market": "NP", "watchlist_only": True}).json()
+        answer = c.post("/api/assistant/ask", json={"question": "risk of my portfolio"}).json()["answer"]
+        return (len(report["paper_accounts"]), len(report["alerts"]), len(scan), "no holdings" in answer,
+                "secret account" in c.get("/api/reports/daily/NP.html").text)
+
+    assert personal(client) == (1, 1, 1, False, True)
+    assert personal(other) == (0, 0, 0, True, False)
+    mine, theirs = (c.get("/api/analysts/NP/SHARED1").json() for c in (client, other))
+    assert mine["agents"] != theirs["agents"]  # the portfolio role sees a 100% weight only for the owner
+
+
+def _browser(app, address="127.0.0.1", site="127.0.0.1:8000", **headers):
+    return TestClient(app, base_url=f"http://{site}", client=(address, 5000),
+                      headers={"X-Requested-With": "hub", **headers})
+
+
+def test_first_login_can_be_created_once_and_only_on_this_computer(anon_client):
+    from app.models import User
+
+    app, new = anon_client.app, {"username": "owner", "password": "a long password"}
+    here = _browser(app)
+    assert here.post("/api/auth/setup", json=new).status_code == 403  # a login already exists
+    db = SessionLocal()
+    db.query(User).delete()
+    db.commit()
+    db.close()
+    for other in (_browser(app, address="192.168.1.20"), _browser(app, site="evil.example"),
+                  _browser(app, **{"X-Forwarded-For": "8.8.8.8"})):
+        assert other.get("/api/auth/status").json()["can_create_user"] is False
+        assert other.post("/api/auth/setup", json=new).status_code == 403
+    assert _browser(app, **{"X-Requested-With": "no"}).post("/api/auth/setup", json=new).status_code == 403
+    assert here.post("/api/auth/setup", json={**new, "password": "short"}).status_code == 422
+    assert here.post("/api/auth/setup", json={**new, "username": "  "}).status_code == 422
+    assert here.get("/api/auth/status").json()["can_create_user"] is True
+    assert here.post("/api/auth/setup", json=new).status_code == 201
+    assert here.post("/api/auth/login", json=new).status_code == 200
+    assert here.post("/api/auth/setup", json={**new, "username": "second"}).status_code == 403

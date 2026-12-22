@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
-import { AUTH_EVENT, MARKETS, api, type Market } from "./api";
+import { ApiError, AUTH_EVENT, MARKETS, api, type Market } from "./api";
 import { MarketProvider } from "./components/ui";
 import Overview from "./pages/Overview";
 import Markets from "./pages/Markets";
@@ -17,18 +17,34 @@ import Reports from "./pages/Reports";
 import Alerts from "./pages/Alerts";
 import SettingsPage from "./pages/Settings";
 import Login from "./pages/Login";
+import { TmsButton } from "./components/Account";
+import { SETTINGS_EVENT, alertsToShow, inQuietHours, showNotification, type NewAlert, type UserSettings } from "./notify";
 
-interface AuthStatus { authenticated: boolean; username: string | null; user_exists: boolean }
+interface AuthStatus { authenticated: boolean; username: string | null; role?: string | null; must_change_password?: boolean; user_exists: boolean; can_create_user?: boolean; demo?: boolean }
 
-function AlertBell() {
+function AlertBell({ username }: { username: string | null }) {
   const [unread, setUnread] = useState(0);
   useEffect(() => {
-    const load = () => api.get<{ unread: number }>("/alerts/events?limit=1").then((r) => setUnread(r.unread)).catch(() => undefined);
-    load();
+    const key = `lastAlert:${username}`;
+    let settings: UserSettings | undefined;
+    const load = () => api.get<{ unread: number; events: NewAlert[] }>("/alerts/events?limit=20").then((r) => {
+      setUnread(r.unread);
+      const newest = Math.max(0, ...r.events.map((e) => e.id));
+      const last = localStorage.getItem(key);
+      // Until pop-ups are on, only remember the newest alert so old ones are not shown later.
+      if (last === null || !settings?.notify_browser) { if (settings) localStorage.setItem(key, String(newest)); return; }
+      if (inQuietHours(new Date().getHours(), settings.quiet_start, settings.quiet_end)) return; // shown afterwards
+      const fresh = alertsToShow(r.events, Number(last), settings.notify_kinds);
+      localStorage.setItem(key, String(newest));
+      if (fresh.length) void showNotification(fresh.length === 1 ? "NEPSE Alpha alert" : `${fresh.length} new alerts`, fresh.slice(-3).map((e) => e.message).join("\n"));
+    }).catch(() => undefined);
+    const loadSettings = () => api.get<UserSettings>("/me/settings").then((s) => { settings = s; }).catch(() => undefined).then(load);
+    loadSettings();
+    window.addEventListener(SETTINGS_EVENT, loadSettings);
     const t = window.setInterval(load, 60_000);
     window.addEventListener("hub:alerts", load);
-    return () => { window.clearInterval(t); window.removeEventListener("hub:alerts", load); };
-  }, []);
+    return () => { window.clearInterval(t); window.removeEventListener("hub:alerts", load); window.removeEventListener(SETTINGS_EVENT, loadSettings); };
+  }, [username]);
   return (
     <NavLink to="/alerts" className="relative btn-ghost text-[11px] py-0.5" aria-label={`Alerts, ${unread} unread`} title="Alerts">
       Alerts{unread > 0 && <span className="ml-1 rounded-full bg-down px-1.5 text-[10px] font-bold text-white">{unread}</span>}
@@ -48,9 +64,16 @@ export default function App() {
   const [navOpen, setNavOpen] = useState(false);
   const choose = (m: Market) => { setMarket(m); localStorage.setItem("market", m); };
   const [auth, setAuth] = useState<AuthStatus>();
+  const [unreachable, setUnreachable] = useState<string>();
   const refreshAuth = useCallback(() => {
-    api.get<AuthStatus>("/auth/status").then(setAuth).catch(() => setAuth({ authenticated: false, username: null, user_exists: true }));
+    api.get<AuthStatus>("/auth/status").then((status) => { setAuth(status); setUnreachable(undefined); })
+      .catch((x) => setUnreachable(x instanceof ApiError && x.status === 429 ? x.message : "The server can't be reached. It may still be starting."));
   }, []);
+  useEffect(() => {
+    if (auth || !unreachable) return;
+    const t = window.setInterval(refreshAuth, 4000);
+    return () => window.clearInterval(t);
+  }, [auth, unreachable, refreshAuth]);
   useEffect(() => {
     refreshAuth();
     window.addEventListener(AUTH_EVENT, refreshAuth);
@@ -61,12 +84,12 @@ export default function App() {
     refreshAuth();
   }
 
-  if (!auth) return <div className="p-6 text-ink-500">Loading…</div>;
-  if (!auth.authenticated) return <Login userExists={auth.user_exists} onLogin={refreshAuth} />;
+  if (!auth) return <div role="status" className="p-6 text-ink-300">{unreachable ? `${unreachable} Trying again…` : "Loading…"}</div>;
+  if (!auth.authenticated) return <Login userExists={auth.user_exists} canCreate={auth.can_create_user} onLogin={refreshAuth} />;
   return (
     <MarketProvider value={{ market, setMarket: choose }}>
       <BrowserRouter>
-        <div className="flex h-full">
+        <div className={`flex h-full ${auth.demo ? "view-only" : auth.role === "admin" ? "" : "member"}`}>
           {navOpen && <div className="md:hidden fixed inset-0 z-10 bg-black/60" onClick={() => setNavOpen(false)} aria-hidden />}
           <aside className={`${navOpen ? "flex" : "hidden"} md:flex fixed md:static z-20 inset-y-0 left-0 w-52 shrink-0 flex-col bg-ink-900 border-r border-ink-800`}>
             <div className="px-4 py-3 border-b border-ink-800">
@@ -95,10 +118,21 @@ export default function App() {
                 ))}
               </div>
               <div className="ml-auto text-[11px] text-ink-500 hidden lg:block">Educational analysis only. Not investment advice.</div>
-              <AlertBell />
-              <span className="text-[11px] text-ink-300 hidden sm:inline">{auth.username}</span>
-              <button className="btn-ghost text-[11px] py-0.5" onClick={logout}>Sign out</button>
+              {market === "NP" && <TmsButton />}
+              <AlertBell username={auth.username} />
+              {auth.demo ? (
+                <a className="btn-ghost text-[11px] py-0.5" href="https://github.com/ChrisnaMishra/NEPSE-alpha" target="_blank" rel="noopener">GitHub</a>
+              ) : (<>
+                <span className="text-[11px] text-ink-300 hidden sm:inline">{auth.username}</span>
+                <button className="btn-ghost text-[11px] py-0.5" onClick={logout}>Sign out</button>
+              </>)}
             </header>
+            {auth.must_change_password && <div role="note" className="border-b border-warn/40 bg-warn/10 text-amber-200 px-3 py-1.5 text-xs">
+              The owner of this app set your password. <NavLink to="/settings" className="underline">Change it in Settings</NavLink> so only you know it.
+            </div>}
+            {auth.demo && <div role="note" className="border-b border-warn/40 bg-warn/10 text-amber-200 px-3 py-1.5 text-xs">
+              <b>Public demo.</b> The stocks and prices are made up, not real NEPSE data. View only. Not investment advice.
+            </div>}
             <main className="flex-1 overflow-y-auto p-2 pb-20 sm:p-4 sm:pb-4">
               <Routes>
                 <Route path="/" element={<Overview />} />
@@ -113,7 +147,7 @@ export default function App() {
                 <Route path="/watchlist" element={<Watchlist />} />
                 <Route path="/research" element={<Research />} />
                 <Route path="/reports" element={<Reports />} />
-                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/settings" element={<SettingsPage demo={auth.demo} owner={auth.role === "admin"} username={auth.username} onPasswordChanged={refreshAuth} />} />
                 <Route path="/alerts" element={<Alerts />} />
               </Routes>
             </main>

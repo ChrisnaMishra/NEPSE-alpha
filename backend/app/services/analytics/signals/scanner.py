@@ -37,12 +37,12 @@ def snapshot(db: Session, inst: Instrument, benchmark_roc60: float | None = None
 
 
 def scan(db: Session, market: str | None = None, watchlist_only: bool = False, filters: dict | None = None,
-         include_indices: bool = False) -> list[dict]:
+         include_indices: bool = False, user_id: int | None = None) -> list[dict]:
     q = select(Instrument)
     if market:
         q = q.where(Instrument.market == market.upper())
     if watchlist_only:
-        q = q.where(Instrument.id.in_(select(WatchlistItem.instrument_id)))
+        q = q.where(Instrument.id.in_(select(WatchlistItem.instrument_id).where(WatchlistItem.user_id == user_id)))
     out = []
     bench_cache: dict[str, float | None] = {}
     for inst in db.scalars(q):

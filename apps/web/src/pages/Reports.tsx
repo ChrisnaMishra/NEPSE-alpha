@@ -97,8 +97,8 @@ function TrackRecord() {
     <div className="space-y-3">
       <Card title={`Signal track record · ${market}`} right={<a className="btn-ghost text-[11px] py-0.5" href={`/api/export/signal-history.csv?market=${market}`}>CSV</a>}>
         <div className="flex flex-wrap gap-2 items-center">
-          <button className="btn" disabled={!!busy} onClick={() => run("record")}>{busy === "record" ? "Recording…" : "Record today's signals"}</button>
-          <button className="btn-ghost" disabled={!!busy} onClick={() => run("backfill")}>{busy === "backfill" ? "Backfilling…" : "Backfill last 250 bars"}</button>
+          <button className="edit-only owner-only btn" disabled={!!busy} onClick={() => run("record")}>{busy === "record" ? "Recording…" : "Record today's signals"}</button>
+          <button className="edit-only owner-only btn-ghost" disabled={!!busy} onClick={() => run("backfill")}>{busy === "backfill" ? "Backfilling…" : "Backfill last 250 bars"}</button>
           <div className="flex rounded border border-ink-700 overflow-hidden ml-auto">
             {(["recorded", "backfill"] as const).map((k) => <button key={k} onClick={() => setSource(k)} className={`px-3 py-1 text-xs ${source === k ? "bg-accent text-white" : "text-ink-300 hover:bg-ink-800"}`}>{k === "recorded" ? "Recorded" : "Backfilled (hypothetical)"}</button>)}
           </div>

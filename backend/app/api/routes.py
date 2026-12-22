@@ -13,7 +13,7 @@ from app.api.deps import fundamentals_of, require_instrument
 from app.core.config import settings
 from app.core.fees import MIN_LOT, FlatBpsFeeModel, fee_model_for
 from app.core.markets import MARKETS, market_session
-from app.core.security import require_user
+from app.core.security import require_admin, require_user
 from app.database.session import get_db
 from app.models import CorporateAction, ExchangeHoliday, Holding, Instrument, MLModel, PaperAccount, PaperOrder, User, WatchlistItem
 from app.services.ai_assistant.assistant import answer
@@ -42,6 +42,13 @@ from app.services.tracking.alerts import evaluate_all
 router = APIRouter(prefix="/api", dependencies=[Depends(require_user)])
 MarketCode = Literal["NP", "IN", "US"]
 SYMBOL_PATTERN = r"^[A-Za-z0-9\-\.&_]{1,32}$"
+
+
+def _check_alerts(db: Session, user: User, instrument_ids: set[int] | None = None) -> dict:
+    """New shared prices can trigger anyone's alerts, but only the caller's own counts are returned."""
+    own = evaluate_all(db, instrument_ids, user_id=user.id)
+    evaluate_all(db, instrument_ids)
+    return own
 
 
 # ---------- markets & data ----------
@@ -96,7 +103,7 @@ def data_quality(market: MarketCode, symbol: str, db: Session = Depends(get_db))
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
-@router.post("/import/csv")
+@router.post("/import/csv", dependencies=[Depends(require_admin)])
 async def import_csv(market: MarketCode = Form(...), symbol: str = Form(..., pattern=SYMBOL_PATTERN),
                      name: str = Form("", max_length=200), sector: str = Form("", max_length=100),
                      is_index: bool = Form(False),
@@ -114,7 +121,7 @@ async def import_csv(market: MarketCode = Form(...), symbol: str = Form(..., pat
     inst = require_instrument(db, market, symbol)
     df = load_bars(db, inst)
     return {**res, "quality": assess(df, market, stale_after_days=settings.stale_after_days),
-            "alerts": evaluate_all(db, {inst.id}, user_id=user.id)}
+            "alerts": _check_alerts(db, user, {inst.id})}
 
 
 # ---------- scanner & signals ----------
@@ -139,9 +146,9 @@ class ScanRequest(BaseModel):
 
 
 @router.post("/scanner")
-def scanner(req: ScanRequest, db: Session = Depends(get_db)):
+def scanner(req: ScanRequest, user: User = Depends(require_user), db: Session = Depends(get_db)):
     f = req.model_dump(exclude={"market", "watchlist_only"})
-    return scan(db, req.market, req.watchlist_only, f)
+    return scan(db, req.market, req.watchlist_only, f, user_id=user.id)
 
 
 @router.get("/signals/{market}/{symbol}")
@@ -172,12 +179,12 @@ def signals(market: MarketCode | None = None, db: Session = Depends(get_db)):
 
 
 @router.get("/analysts/{market}/{symbol}")
-def analysts(market: MarketCode, symbol: str, db: Session = Depends(get_db)):
+def analysts(market: MarketCode, symbol: str, user: User = Depends(require_user), db: Session = Depends(get_db)):
     inst = require_instrument(db, market, symbol)
     df = load_bars(db, inst)
     bench_inst = benchmark_instrument(db, market)
     bench = load_bars(db, bench_inst) if bench_inst else None
-    held = db.scalars(select(Holding)).all()
+    held = db.scalars(select(Holding).where(Holding.user_id == user.id)).all()
     total = sum(h.quantity * h.avg_price for h in held if h.instrument.market == market)
     mine = sum(h.quantity * h.avg_price for h in held if h.instrument_id == inst.id)
     return run_team(df, market, inst.symbol, inst.name, fundamentals_of(inst), bench,
@@ -371,8 +378,8 @@ class AskRequest(BaseModel):
 
 
 @router.post("/assistant/ask")
-def ask(req: AskRequest, db: Session = Depends(get_db)):
-    return answer(db, req.question, req.market)
+def ask(req: AskRequest, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return answer(db, req.question, user.id, req.market)
 
 
 # ---------- holiday calendars ----------
@@ -381,7 +388,7 @@ def holidays(market: MarketCode, db: Session = Depends(get_db)):
     return list_holidays(db, market)
 
 
-@router.post("/holidays/{market}/import")
+@router.post("/holidays/{market}/import", dependencies=[Depends(require_admin)])
 async def import_holidays(market: MarketCode, file: UploadFile = File(...), db: Session = Depends(get_db)):
     try:
         return import_holiday_csv(db, market, await _read_upload(file))
@@ -389,7 +396,7 @@ async def import_holidays(market: MarketCode, file: UploadFile = File(...), db: 
         raise HTTPException(422, f"Could not import holidays: {exc}") from exc
 
 
-@router.delete("/holidays/{market}/{holiday_id}", status_code=204)
+@router.delete("/holidays/{market}/{holiday_id}", dependencies=[Depends(require_admin)], status_code=204)
 def delete_holiday(market: MarketCode, holiday_id: int, db: Session = Depends(get_db)):
     h = db.get(ExchangeHoliday, holiday_id)
     if h is None or h.market != market:
@@ -417,7 +424,7 @@ def corporate_actions(market: MarketCode, symbol: str, db: Session = Depends(get
     return [{"id": a.id, "ex_date": str(a.ex_date), "action_type": a.action_type, "factor": a.factor, "note": a.note} for a in rows]
 
 
-@router.post("/corporate-actions", status_code=201)
+@router.post("/corporate-actions", dependencies=[Depends(require_admin)], status_code=201)
 def add_corporate_action(req: CorporateActionCreate, db: Session = Depends(get_db)):
     inst = require_instrument(db, req.market, req.symbol)
     factor = req.value if req.action_type == "split" else 1 + req.value / 100
@@ -430,7 +437,7 @@ def add_corporate_action(req: CorporateActionCreate, db: Session = Depends(get_d
     return {"id": a.id, "factor": factor}
 
 
-@router.delete("/corporate-actions/{action_id}", status_code=204)
+@router.delete("/corporate-actions/{action_id}", dependencies=[Depends(require_admin)], status_code=204)
 def delete_corporate_action(action_id: int, db: Session = Depends(get_db)):
     a = db.get(CorporateAction, action_id)
     if a is None:
@@ -447,7 +454,7 @@ async def _read_upload(file: UploadFile) -> bytes:
     return content
 
 
-@router.post("/import/bulk")
+@router.post("/import/bulk", dependencies=[Depends(require_admin)])
 async def import_bulk_csv(market: MarketCode = Form(...),
                           layout: Literal["auto", "generic", "nse_legacy", "nse_udiff", "nepse_price"] = Form("auto"),
                           file: UploadFile = File(...), user: User = Depends(require_user), db: Session = Depends(get_db)):
@@ -457,10 +464,10 @@ async def import_bulk_csv(market: MarketCode = Form(...),
     except (ProviderError, ValueError, KeyError, UnicodeDecodeError) as exc:
         db.rollback()
         raise HTTPException(422, f"Could not import: {exc}") from exc
-    return {**res, "alerts": evaluate_all(db, user_id=user.id)}
+    return {**res, "alerts": _check_alerts(db, user)}
 
 
-@router.post("/import/fundamentals")
+@router.post("/import/fundamentals", dependencies=[Depends(require_admin)])
 async def import_fundamentals_csv(market: MarketCode = Form(...), source: str = Form(..., min_length=1, max_length=100),
                                   file: UploadFile = File(...), db: Session = Depends(get_db)):
     try:
@@ -484,13 +491,13 @@ class RefreshRequest(BaseModel):
         return [s.upper() for s in v]
 
 
-@router.post("/providers/alpha-vantage/refresh")
+@router.post("/providers/alpha-vantage/refresh", dependencies=[Depends(require_admin)])
 def refresh_alpha_vantage(req: RefreshRequest, user: User = Depends(require_user), db: Session = Depends(get_db)):
     try:
         res = refresh_us(db, req.symbols)
     except ProviderError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return {**res, "alerts": evaluate_all(db, user_id=user.id)}
+    return {**res, "alerts": _check_alerts(db, user)}
 
 
 class PortfolioBacktestRequest(BaseModel):
@@ -574,7 +581,7 @@ def _model_summary(m: MLModel) -> dict:
             "data_statuses": m.report.get("data_statuses"), "symbols": len(m.report.get("symbols", []))}
 
 
-@router.post("/ml/train", status_code=201)
+@router.post("/ml/train", dependencies=[Depends(require_admin)], status_code=201)
 def ml_train(req: TrainRequest, db: Session = Depends(get_db)):
     try:
         rec = train_market(db, req.market, req.horizon, req.model_type, [s.upper() for s in req.symbols] or None)
@@ -600,7 +607,7 @@ def ml_model(model_id: int, db: Session = Depends(get_db)):
     return {**_model_summary(m), "report": m.report}
 
 
-@router.post("/ml/models/{model_id}/retire")
+@router.post("/ml/models/{model_id}/retire", dependencies=[Depends(require_admin)])
 def ml_retire(model_id: int, db: Session = Depends(get_db)):
     m = db.get(MLModel, model_id)
     if m is None:

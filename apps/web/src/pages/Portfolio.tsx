@@ -21,7 +21,7 @@ export default function Portfolio() {
   async function remove(id: number) { await api.del(`/portfolio/holdings/${id}`); p.reload(); }
   return (
     <div className="space-y-3">
-      <Card title="Add an existing holding (tracking only)">
+      <Card className="edit-only" title="Add an existing holding (tracking only)">
         <div className="flex flex-wrap gap-2 items-end">
           <label className="field">Symbol ({market})<SymbolPicker value={f.symbol} onChange={(s) => setF({ ...f, symbol: s })} /></label>
           <label className="field">Quantity<input className="input w-28" type="number" value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} /></label>
@@ -49,9 +49,9 @@ export default function Portfolio() {
           {p.data.holdings.map((h) => <tr key={h.id}><td className="font-semibold">{h.symbol}</td><td>{h.market}</td><td>{h.sector}</td><td className="num">{h.quantity}</td><td className="num">{fmt.num(h.avg_price)}</td>
             <td className="num">{fmt.num(h.cost)}</td><td className="num">{fmt.num(h.last_price)}</td><td className="num">{fmt.num(h.market_value)}</td>
             <td className={`num ${toneClass(h.unrealized_pnl)}`}>{fmt.num(h.unrealized_pnl)}</td><td className={`num ${toneClass(h.unrealized_pct)}`}>{fmt.pct(h.unrealized_pct)}</td>
-            <td>{h.price_date ?? "—"}</td><td><StatusBadge status={h.data_status} /></td><td><button className="text-ink-500 hover:text-down" onClick={() => remove(h.id)}>remove</button></td></tr>)}
+            <td>{h.price_date ?? "—"}</td><td><StatusBadge status={h.data_status} /></td><td><button className="edit-only text-ink-500 hover:text-down" onClick={() => remove(h.id)}>remove</button></td></tr>)}
         </tbody></table></div> : <Empty>No holdings recorded.</Empty>}
-        <div className="text-[10px] text-ink-500 mt-2">Benchmark comparison needs index data. Import an index CSV on the Markets page.</div>
+        <div className="edit-only text-[10px] text-ink-500 mt-2">Benchmark comparison needs index data. Import an index CSV on the Markets page.</div>
       </Card>
     </div>
   );

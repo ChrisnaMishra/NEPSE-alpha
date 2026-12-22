@@ -32,7 +32,7 @@ function ModelDetail({ id, onChange }: { id: number; onChange: () => void }) {
           <OosRow name="Baseline: base rate" m={r.baselines.base_rate} />
         </tbody></table>
         <div className="text-[10px] text-ink-500 mt-2">Gate: AUC ≥ {r.gate.rules.min_auc}, beats rule engine by ≥ {r.gate.rules.min_auc_edge_over_rules}, Brier below base rate, ≥ {r.gate.rules.min_oos_samples} out-of-sample rows, no simulated data. AUC 0.5 = no skill.</div>
-        {d.data.status === "approved" && <button className="btn-ghost mt-2" onClick={async () => { await api.post(`/ml/models/${id}/retire`, {}); d.reload(); onChange(); }}>Retire model</button>}
+        {d.data.status === "approved" && <button className="edit-only owner-only btn-ghost mt-2" onClick={async () => { await api.post(`/ml/models/${id}/retire`, {}); d.reload(); onChange(); }}>Retire model</button>}
       </Card>
       <div className="grid gap-3 lg:grid-cols-2">
         <Card title="Calibration (chosen model, out of sample)">
@@ -67,7 +67,7 @@ export function MLLab() {
   }
   return (
     <div className="space-y-3">
-      <Card title={`Train a model · ${market}`}>
+      <Card className="edit-only owner-only" title={`Train a model · ${market}`}>
         <div className="flex flex-wrap gap-2 items-end">
           <label className="field">Horizon (bars)<input className="input w-24" type="number" min={1} max={60} value={horizon} onChange={(e) => setHorizon(e.target.value)} /></label>
           <label className="field">Model<select className="input" value={type} onChange={(e) => setType(e.target.value)}>

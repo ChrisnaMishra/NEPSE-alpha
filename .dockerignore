@@ -1,0 +1,11 @@
+# Used when building from the project root (infrastructure/demo.Dockerfile).
+# Start from nothing so databases, .env files and personal data can never enter the image.
+*
+!backend/app
+!backend/requirements.txt
+!apps/web
+**/__pycache__
+**/node_modules
+**/dist
+**/.env*
+**/*.db

@@ -40,7 +40,7 @@ export default function Markets() {
           ))}
         </tbody></table>
       </Card>
-      <Card title={`Import CSV · ${market}`}>
+      <Card className="edit-only owner-only" title={`Import CSV · ${market}`}>
         <form onSubmit={submit} className="grid gap-2">
           <div className="flex gap-2 text-xs">
             <label className="flex items-center gap-1"><input type="radio" checked={!isIndex} onChange={() => setIsIndex(false)} /> Stock</label>

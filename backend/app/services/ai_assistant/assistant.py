@@ -23,7 +23,7 @@ def _symbols(db: Session, text: str) -> list[Instrument]:
     return [i for i in db.scalars(select(Instrument)) if i.symbol in tokens]
 
 
-def answer(db: Session, question: str, market: str | None = None) -> dict:
+def answer(db: Session, question: str, user_id: int, market: str | None = None) -> dict:
     q = question.lower()
     syms = _symbols(db, question)
     sources: list[dict] = []
@@ -36,7 +36,7 @@ def answer(db: Session, question: str, market: str | None = None) -> dict:
         sources = [{"symbol": r["symbol"], "data_status": r["data_status"], "as_of": r["date"]} for r in rows]
         return {"answer": "Top by 20-day rate of change:\n" + "\n".join(lines), "sources": sources, "llm_used": False}
     if "portfolio" in q or ("risk" in q and not syms):
-        p = portfolio_summary(db)
+        p = portfolio_summary(db, user_id)
         if not p["holdings"]:
             return {"answer": "You have no holdings recorded. Add them on the Portfolio page.", "sources": [], "llm_used": False}
         txt = [f"{len(p['holdings'])} holdings."]
