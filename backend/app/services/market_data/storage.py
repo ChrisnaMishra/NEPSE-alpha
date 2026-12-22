@@ -5,6 +5,7 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.companies import COMPANIES
 from app.core.config import settings
 from app.core.markets import get_market
 from app.models import CorporateAction, Instrument, PriceBar
@@ -17,6 +18,8 @@ def get_or_create_instrument(db: Session, market: str, symbol: str, name: str = 
     m = get_market(market)
     inst = db.scalar(select(Instrument).where(Instrument.market == m.code, Instrument.symbol == symbol.upper()))
     if inst is None:
+        if m.code == "NP" and (known := COMPANIES.get(symbol.upper())):
+            name, sector = name or known["name"], sector or known["sector"]
         inst = Instrument(market=m.code, symbol=symbol.upper(), name=name or symbol.upper(),
                           exchange=exchange or m.exchanges[0], currency=m.currency, sector=sector,
                           is_index=int(is_index))

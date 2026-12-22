@@ -25,7 +25,7 @@ export default function Portfolio() {
       <ImportShares onDone={p.reload} />
       <Card className="edit-only" title="Add an existing holding (tracking only)">
         <div className="flex flex-wrap gap-2 items-end">
-          <label className="field">Symbol ({market})<SymbolPicker value={f.symbol} onChange={(s) => setF({ ...f, symbol: s })} /></label>
+          <label className="field">Symbol ({market})<SymbolPicker all value={f.symbol} onChange={(s) => setF({ ...f, symbol: s })} /></label>
           <label className="field">Quantity<input className="input w-28" type="number" value={f.quantity} onChange={(e) => setF({ ...f, quantity: e.target.value })} /></label>
           <label className="field">Avg purchase price<input className="input w-32" type="number" step="any" value={f.avg_price} onChange={(e) => setF({ ...f, avg_price: e.target.value })} /></label>
           <label className="field">Purchase date<input className="input" type="date" value={f.purchase_date} onChange={(e) => setF({ ...f, purchase_date: e.target.value })} /></label>
