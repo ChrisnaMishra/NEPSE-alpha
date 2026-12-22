@@ -38,7 +38,7 @@ export default function Overview() {
     <div className="space-y-3">
       {anySimulated && (
         <div className="edit-only border border-warn/40 bg-warn/10 text-amber-200 rounded px-3 py-2 text-xs">
-          Showing <b>SIMULATED</b> demo data (symbols prefixed DEMO-). These are not real prices. Import real CSV data on the Markets page.
+          Showing <b>SIMULATED</b> demo data (symbols prefixed DEMO-). These are not real prices.<span className="owner-only"> Import real CSV data on the Markets page.</span>
         </div>
       )}
       <ErrorBox error={markets.error || scan.error} />
@@ -52,7 +52,7 @@ export default function Overview() {
                 <span>{ix.name}</span>
                 {ix.snapshot ? (
                   <span className="num">{fmt.num(ix.snapshot.close)} <span className={toneClass(ix.snapshot.change_pct)}>{fmt.pct(ix.snapshot.change_pct)}</span> <StatusBadge status={ix.snapshot.data_status} /></span>
-                ) : <span className="text-ink-500 text-[11px]">no data source · import CSV</span>}
+                ) : <span className="text-ink-500 text-[11px]">no data source<span className="owner-only"> · import CSV</span></span>}
               </div>
             ))}
             {m.note && <div className="text-[10px] text-ink-500 mt-1">{m.note}</div>}

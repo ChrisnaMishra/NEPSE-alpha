@@ -54,7 +54,7 @@ export default function Portfolio() {
             <td className={`num ${toneClass(h.unrealized_pnl)}`}>{fmt.num(h.unrealized_pnl)}</td><td className={`num ${toneClass(h.unrealized_pct)}`}>{fmt.pct(h.unrealized_pct)}</td>
             <td>{h.price_date ?? "—"}</td><td><StatusBadge status={h.data_status} /></td><td><button className="edit-only text-ink-500 hover:text-down" onClick={() => remove(h.id)}>remove</button></td></tr>)}
         </tbody></table></div> : <Empty>No holdings recorded.</Empty>}
-        <div className="edit-only text-[10px] text-ink-500 mt-2">Benchmark comparison needs index data. Import an index CSV on the Markets page.</div>
+        <div className="edit-only owner-only text-[10px] text-ink-500 mt-2">Benchmark comparison needs index data. Import an index CSV on the Markets page.</div>
       </Card>
     </div>
   );

@@ -5,6 +5,7 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.markets import get_market
 from app.models import CorporateAction, Instrument, PriceBar
 from app.services.market_data.base import PriceSeries
@@ -31,6 +32,8 @@ def find_instrument(db: Session, market: str, symbol: str) -> Instrument | None:
 
 def upsert_series(db: Session, series: PriceSeries, name: str = "", sector: str | None = None,
                   is_index: bool = False) -> dict:
+    if settings.allow_signup and series.data_status != "simulated":
+        raise ValueError("A server that is open to the public may only hold simulated prices")
     inst = get_or_create_instrument(db, series.market, series.symbol, name=name, sector=sector,
                                     is_index=is_index)
     existing = {b.date: b for b in db.scalars(select(PriceBar).where(PriceBar.instrument_id == inst.id))}

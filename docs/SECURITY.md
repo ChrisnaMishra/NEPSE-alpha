@@ -11,6 +11,8 @@
     and wrong password.
 * **Owner and users:** the first login is the owner (`admin`). Only the owner can add users, block them, set a new
   password, and change shared data (prices, calendars, models). Blocking or a new password signs the user out at once.
+* **Open sign-up** (`ALLOW_SIGNUP=true`, off by default) gives each person a private `member` account. See `SIGN_UP.md`.
+* **Recovery code:** shown once, about 98 random bits, only its SHA-256 hash is stored, replaced after each use.
 * Passwords can never be read back, by anyone. The Show button only reveals what is being typed.
 * **Brokers:** the app only links to `tmsNN.nepsetms.com.np` or the broker's own system listed in
   `backend/app/core/brokers.py`. It must never ask for, receive or store TMS or MeroShare logins.
@@ -31,4 +33,4 @@ Alembic migration 0005 creates the auth tables where absent, adds owner keys, an
 **Do not expose the app publicly until the latest CI run passes and a deployment-specific migration/backup has been rehearsed.**
 * No role-based authorization yet; global reference-data administration is not separated from ordinary authenticated users.
 * No HTTPS termination bundled; set `COOKIE_SECURE=true` behind an HTTPS proxy.
-* No general API rate limiting or audit log yet (login lockout only).
+* API rate limits exist only in demo and open sign-up mode, in memory for one process. No audit log yet.

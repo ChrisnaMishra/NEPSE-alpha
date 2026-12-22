@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 import app.models  # noqa: F401  (register tables)
-from app import demo
+from app import demo, open_signup
 from app.api.account_routes import admin as admin_router
 from app.api.account_routes import router as account_router
 from app.api.auth_routes import public
@@ -35,20 +35,22 @@ async def lifespan(_app: FastAPI):
         logging.getLogger(__name__).warning("Holiday calendars not loaded")
     finally:
         db.close()
-    stop_demo = demo.start() if settings.demo_mode else None
+    stop_demo = demo.start() if settings.demo_mode else open_signup.start() if settings.allow_signup else None
     yield
     if stop_demo is not None:
         stop_demo.set()
 
 
 def create_app(create_tables: bool = True) -> FastAPI:
-    docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.demo_mode else {}
+    docs = {"docs_url": None, "redoc_url": None, "openapi_url": None} if settings.demo_mode or settings.allow_signup else {}
     app = FastAPI(title=settings.app_name, version="0.4.0", lifespan=lifespan, **docs,
                   description="Analysis, screening, backtesting and PAPER trading. Real-money execution is disabled.")
     app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins, allow_credentials=False,
                        allow_methods=["GET", "POST", "PATCH", "DELETE"], allow_headers=["Content-Type", "X-Requested-With"])
     if settings.demo_mode:
         demo.install(app)
+    elif settings.allow_signup:
+        open_signup.install(app)
     app.include_router(public)
     app.include_router(router)
     app.include_router(tracking_router)

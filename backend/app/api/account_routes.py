@@ -140,7 +140,7 @@ def set_user_active(user_id: int, req: UserActive, me: User = Depends(require_ad
 def reset_password(user_id: int, req: PasswordReset, me: User = Depends(require_admin), db: Session = Depends(get_db)):
     u = _other(db, user_id, me)
     u.password_hash, u.must_change_password = hash_password(req.password), 1
-    u.failed_attempts, u.locked_until = 0, None
+    u.failed_attempts, u.locked_until, u.recovery_hash = 0, None, None
     _sign_out(db, u.id)
     db.commit()
     return _user(u)

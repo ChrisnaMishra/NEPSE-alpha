@@ -24,7 +24,7 @@ def test_protected_routes_need_login(anon_client):
     assert anon_client.get("/api/markets").status_code == 401
     assert anon_client.get("/api/auth/status").json() == {
         "authenticated": False, "username": None, "role": None, "must_change_password": False,
-        "user_exists": True, "can_create_user": False, "demo": False}
+        "user_exists": True, "can_create_user": False, "can_sign_up": False, "practice_only": False, "demo": False}
 
 
 def test_login_logout_cycle(anon_client):

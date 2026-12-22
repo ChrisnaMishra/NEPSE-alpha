@@ -10,8 +10,6 @@ from __future__ import annotations
 import logging
 import secrets
 import threading
-import time
-from collections import Counter
 from datetime import date
 
 from fastapi import FastAPI, Request
@@ -19,6 +17,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.ratelimit import RateLimiter
 from app.core.security import DEMO_USERNAME, create_user
 from app.database.session import SessionLocal
 from app.models import AlertRule, Holding, Instrument, User
@@ -33,29 +32,9 @@ log = logging.getLogger(__name__)
 READ_ONLY_POSTS = frozenset({"/api/scanner", "/api/backtest", "/api/backtest/portfolio", "/api/assistant/ask"})
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 MAX_BODY_BYTES = 16 * 1024
-WINDOW_SECONDS = 60
 # Requests per minute. The totals also protect the server when many addresses are used at once.
 LIMITS = {"api": (240, 1200), "calculation": (40, 120)}  # kind: (per visitor, everyone together)
 REFRESH_CHECK_SECONDS = 900
-
-
-class RateLimiter:
-    """Fixed one-minute windows, in memory (the demo runs as a single process)."""
-
-    def __init__(self, limits: dict[str, tuple[int, int]] | None = None, clock=time.monotonic):
-        self.limits, self.clock = limits or LIMITS, clock
-        self.window, self.counts = -1, Counter()
-
-    def allow(self, visitor: str, kind: str) -> bool:
-        window = int(self.clock() // WINDOW_SECONDS)
-        if window != self.window:
-            self.window, self.counts = window, Counter()
-        per_visitor, total = self.limits[kind]
-        if self.counts[kind, visitor] >= per_visitor or self.counts[kind, None] >= total:
-            return False
-        self.counts[kind, visitor] += 1
-        self.counts[kind, None] += 1
-        return True
 
 
 def _refuse(status: int, detail: str, **headers: str) -> JSONResponse:
@@ -63,7 +42,7 @@ def _refuse(status: int, detail: str, **headers: str) -> JSONResponse:
 
 
 def install(app: FastAPI, limiter: RateLimiter | None = None) -> None:
-    limiter = limiter or RateLimiter()
+    limiter = limiter or RateLimiter(LIMITS)
 
     @app.middleware("http")
     async def view_only(request: Request, call_next):

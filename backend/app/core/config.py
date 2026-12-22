@@ -50,6 +50,8 @@ class Settings:
     environment: str = field(default_factory=lambda: os.getenv("APP_ENV", "development"))
     # Public view-only demo with simulated data (see app/demo.py).
     demo_mode: bool = field(default_factory=lambda: _flag("DEMO_MODE"))
+    # Anyone may create an account; the server then uses practice prices only (see app/open_signup.py).
+    allow_signup: bool = field(default_factory=lambda: _flag("ALLOW_SIGNUP") and not _flag("DEMO_MODE"))
     # Folder with the built dashboard, to serve it from this process. Empty = API only.
     static_dir: str = field(default_factory=lambda: os.getenv("STATIC_DIR", ""))
     database_url: str = field(default_factory=_database_url)

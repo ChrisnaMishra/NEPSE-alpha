@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import fundamentals_of, require_instrument
@@ -76,10 +76,13 @@ def providers():
 
 
 @router.get("/instruments")
-def instruments(market: MarketCode | None = None, db: Session = Depends(get_db)):
+def instruments(market: MarketCode | None = None, user: User = Depends(require_user), db: Session = Depends(get_db)):
     q = select(Instrument).order_by(Instrument.market, Instrument.symbol)
     if market:
         q = q.where(Instrument.market == market)
+    if settings.allow_signup:  # names that other people imported are not shown
+        mine = select(Holding.instrument_id).where(Holding.user_id == user.id)
+        q = q.where(or_(Instrument.bars.any(), Instrument.id.in_(mine)))
     return [{"id": i.id, "market": i.market, "symbol": i.symbol, "name": i.name, "sector": i.sector,
              "exchange": i.exchange, "currency": i.currency, "is_index": bool(i.is_index)} for i in db.scalars(q)]
 

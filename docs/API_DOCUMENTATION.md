@@ -51,6 +51,9 @@ Import endpoints (`/import/csv`, `/import/bulk`, `/providers/alpha-vantage/refre
 | GET/POST | `/paper/accounts` | List / create paper accounts |
 | GET | `/paper/accounts/{id}` | Account summary |
 | GET/POST | `/paper/accounts/{id}/orders` | Order history / place a paper order |
+| POST | `/auth/signup` | Open sign-up mode only: `username`, `password`; returns the one-time `recovery_code` |
+| POST | `/auth/recover` | New password with `username`, `recovery_code`, `new_password`; returns a new code |
+| POST | `/auth/recovery-code`, `/auth/delete-account` | Need `current_password`; make a new code, or delete own account |
 | GET | `/portfolio` | Holdings valuation, exposure, risk |
 | POST | `/portfolio/import/preview` | Read NEPSE holdings from MeroShare/TMS `tables` (text) and compare with saved ones; saves nothing |
 | POST | `/portfolio/import` | Save checked `rows` (`symbol`, `quantity`, `avg_price`); replaces listed shares, keeps the rest |
