@@ -20,7 +20,7 @@ import Login from "./pages/Login";
 import { TmsButton } from "./components/Account";
 import { SETTINGS_EVENT, alertsToShow, inQuietHours, showNotification, type NewAlert, type UserSettings } from "./notify";
 
-interface AuthStatus { authenticated: boolean; username: string | null; role?: string | null; must_change_password?: boolean; user_exists: boolean; can_create_user?: boolean; demo?: boolean }
+interface AuthStatus { authenticated: boolean; username: string | null; role?: string | null; must_change_password?: boolean; user_exists: boolean; can_create_user?: boolean; can_sign_up?: boolean; practice_only?: boolean; demo?: boolean }
 
 function AlertBell({ username }: { username: string | null }) {
   const [unread, setUnread] = useState(0);
@@ -85,11 +85,11 @@ export default function App() {
   }
 
   if (!auth) return <div role="status" className="p-6 text-ink-300">{unreachable ? `${unreachable} Trying again…` : "Loading…"}</div>;
-  if (!auth.authenticated) return <Login userExists={auth.user_exists} canCreate={auth.can_create_user} onLogin={refreshAuth} />;
+  if (!auth.authenticated) return <Login userExists={auth.user_exists} canCreate={auth.can_create_user} canSignUp={auth.can_sign_up} onLogin={refreshAuth} />;
   return (
     <MarketProvider value={{ market, setMarket: choose }}>
       <BrowserRouter>
-        <div className={`flex h-full ${auth.demo ? "view-only" : auth.role === "admin" ? "" : "member"}`}>
+        <div className={`flex h-full ${auth.demo ? "view-only" : auth.role === "admin" && !auth.practice_only ? "" : "member"}`}>
           {navOpen && <div className="md:hidden fixed inset-0 z-10 bg-black/60" onClick={() => setNavOpen(false)} aria-hidden />}
           <aside className={`${navOpen ? "flex" : "hidden"} md:flex fixed md:static z-20 inset-y-0 left-0 w-52 shrink-0 flex-col bg-ink-900 border-r border-ink-800`}>
             <div className="px-4 py-3 border-b border-ink-800">
@@ -129,6 +129,9 @@ export default function App() {
             </header>
             {auth.must_change_password && <div role="note" className="border-b border-warn/40 bg-warn/10 text-amber-200 px-3 py-1.5 text-xs">
               The owner of this app set your password. <NavLink to="/settings" className="underline">Change it in Settings</NavLink> so only you know it.
+            </div>}
+            {auth.practice_only && <div role="note" className="border-b border-warn/40 bg-warn/10 text-amber-200 px-3 py-1.5 text-xs">
+              <b>Practice prices.</b> The DEMO stocks, their prices and signals are made up, not real NEPSE data. Not investment advice.
             </div>}
             {auth.demo && <div role="note" className="border-b border-warn/40 bg-warn/10 text-amber-200 px-3 py-1.5 text-xs">
               <b>Public demo.</b> The stocks and prices are made up, not real NEPSE data. View only. Not investment advice.

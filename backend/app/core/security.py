@@ -13,7 +13,8 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -28,6 +29,8 @@ SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 MAX_FAILED = 5
 LOCK_MINUTES = 5
 _N, _R, _P = 2**14, 8, 1
+RESERVED_NAMES = {DEMO_USERNAME, "admin", "administrator", "owner", "support", "nepse", "nepsealpha", "sebon", "system"}
+_CODE_LETTERS = "ABCDEFGHJKMNPQRSTVWXYZ23456789"  # no 0/O, 1/I/L or U
 
 
 def hash_password(password: str) -> str:
@@ -76,9 +79,49 @@ def create_user(db: Session, username: str, password: str, role: str = "admin") 
     return user
 
 
+def sign_up(db: Session, username: str, password: str) -> tuple[User, str]:
+    """A new private account. Names are stored in lower case, so nobody can imitate 'Ram' with 'ram'."""
+    username = username.strip().lower()
+    taken = db.scalar(select(User.id).where(func.lower(User.username) == username))
+    if username in RESERVED_NAMES or taken is not None:
+        raise ValueError("This username is taken. Please choose another.")
+    try:
+        user = create_user(db, username, password, role="member")
+    except IntegrityError as exc:  # two people chose it at the same moment
+        db.rollback()
+        raise ValueError("This username is taken. Please choose another.") from exc
+    return user, new_recovery_code(db, user)
+
+
+def _hash_code(code: str) -> str:
+    return _hash_token("".join(c for c in code.upper() if c.isalnum()))
+
+
+def new_recovery_code(db: Session, user: User) -> str:
+    """Shown once; only its hash is kept. About 98 random bits, so a fast hash is enough."""
+    code = "-".join("".join(secrets.choice(_CODE_LETTERS) for _ in range(5)) for _ in range(4))
+    user.recovery_hash = _hash_code(code)
+    db.commit()
+    return code
+
+
+def check_recovery_code(db: Session, username: str, code: str) -> User:
+    user = _find(db, username)
+    if user is None or not user.active or not user.recovery_hash or not hmac.compare_digest(
+            user.recovery_hash, _hash_code(code)):
+        raise HTTPException(401, "The username and recovery code do not match.")
+    return user
+
+
+def _find(db: Session, username: str) -> User | None:
+    name = username.strip()
+    return (db.scalar(select(User).where(User.username == name))
+            or db.scalar(select(User).where(User.username == name.lower())))
+
+
 def authenticate(db: Session, username: str, password: str) -> User:
     """Raises HTTPException(401/429). Same message for unknown user and bad password."""
-    user = db.scalar(select(User).where(User.username == username.strip()))
+    user = _find(db, username)
     if user is not None and _aware(user.locked_until) and _aware(user.locked_until) > _now():
         raise HTTPException(429, "Too many failed attempts. Try again later.")
     if user is None or not verify_password(password, user.password_hash):

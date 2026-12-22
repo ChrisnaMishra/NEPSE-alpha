@@ -3,6 +3,7 @@ import { api } from "../api";
 import { Card, ErrorBox, useAsync } from "../components/ui";
 import { BrokerCard, LoginsCard, NotificationCard } from "../components/Account";
 import { PasswordInput } from "../components/PasswordInput";
+import { DeleteAccountCard, RecoveryCard } from "../components/RecoveryCode";
 import { AlphaRefresh } from "../components/AlphaRefresh";
 
 export default function SettingsPage({ demo, owner, username, onPasswordChanged }: { demo?: boolean; owner: boolean; username: string | null; onPasswordChanged: () => void }) {
@@ -64,6 +65,8 @@ export default function SettingsPage({ demo, owner, username, onPasswordChanged 
           </button>
         </form>
       </Card>
+      <RecoveryCard />
+      {!owner && !demo && <DeleteAccountCard onDeleted={onPasswordChanged} />}
       <Card className="edit-only owner-only" title="Configuration">
         <p className="text-ink-300 text-xs">Settings are read from the <code>.env</code> file in the project root (copy <code>.env.example</code>). API keys are never shown or stored in the browser.</p>
         <ul className="list-disc ml-5 mt-2 text-xs text-ink-300">
