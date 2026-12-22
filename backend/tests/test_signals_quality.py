@@ -52,7 +52,7 @@ def test_stale_data_withholds_signal():
 
 
 def test_insufficient_bars_withholds_signal():
-    sig = generate(trending(days=30), "US", "X")
+    sig = generate_signal(trending(days=30), "US", "X")
     assert sig["action"] == "NO_SIGNAL"
 
 
