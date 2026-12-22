@@ -64,6 +64,14 @@ def test_quality_detects_bad_rows():
     assert q["status"] == "fail" and len(q["issues"]) >= 2
 
 
+def test_quality_rejects_future_dated_bars():
+    s = trending(100)
+    s.loc[s.index[-1], "date"] = date.today() + timedelta(days=1)
+    q = assess(s, "US", today=date.today())
+    assert q["status"] == "fail"
+    assert any("future dates" in issue for issue in q["issues"])
+
+
 def test_normalise_dedupes_and_sorts():
     raw = pd.DataFrame({"Date": ["2024-01-03", "2024-01-02", "2024-01-03"], "Open": [1, 1, 2],
                         "High": [2, 2, 3], "Low": [1, 1, 1], "Close": ["1,000", 1.5, 2.5], "Volume": [1, 2, 3]})
