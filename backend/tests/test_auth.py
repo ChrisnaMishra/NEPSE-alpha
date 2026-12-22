@@ -52,6 +52,25 @@ def test_csrf_header_required_for_writes(client):
     assert client.post("/api/paper/accounts", json={"name": "x", "market": "NP"}).status_code == 201
 
 
+def test_password_change_requires_current_password_and_revokes_old_sessions(client):
+    bad = client.post("/api/auth/password", json={"current_password": "wrong password",
+                                                   "new_password": "a much stronger password"})
+    assert bad.status_code == 403
+    short = client.post("/api/auth/password", json={"current_password": TEST_PASSWORD, "new_password": "short"})
+    assert short.status_code == 422
+    changed = client.post("/api/auth/password", json={"current_password": TEST_PASSWORD,
+                                                       "new_password": "a much stronger password"})
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["status"] == "password_changed"
+    assert client.get("/api/markets").status_code == 200
+    client.post("/api/auth/logout")
+    old_login = client.post("/api/auth/login", json={"username": TEST_USER, "password": TEST_PASSWORD})
+    assert old_login.status_code == 401
+    new_login = client.post("/api/auth/login", json={"username": TEST_USER,
+                                                     "password": "a much stronger password"})
+    assert new_login.status_code == 200
+
+
 def test_bad_cookie_rejected(anon_client):
     anon_client.cookies.set("hub_session", "forged")
     assert anon_client.get("/api/markets").status_code == 401
