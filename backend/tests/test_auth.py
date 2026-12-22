@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.security import create_user, hash_password, verify_password
+from app.database.session import SessionLocal
 from tests.conftest import TEST_PASSWORD, TEST_USER
 
 
@@ -85,10 +86,6 @@ def test_second_user_can_be_created_without_disabling_first_user(client):
 
 
 def test_paper_accounts_are_isolated_between_users(client):
-    from fastapi.testclient import TestClient
-    from app.database.session import SessionLocal
-    from app.core.security import create_user
-
     created = client.post("/api/paper/accounts", json={"name": "private", "market": "NP"})
     assert created.status_code == 201, created.text
     account_id = created.json()["id"]
