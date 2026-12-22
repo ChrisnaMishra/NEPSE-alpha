@@ -4,6 +4,12 @@ import { Card, ErrorBox, useAsync } from "../components/ui";
 import { AlphaRefresh } from "../components/AlphaRefresh";
 
 export default function SettingsPage() {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [passwordMessage, setPasswordMessage] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [savingPassword, setSavingPassword] = useState(false);
   const h = useAsync(() => api.get<{ status: string; app: string; real_trading_enabled: boolean }>("/health"), []);
   const r = useAsync(() => api.get<{ status: string; database: string; providers: { market: string; provider: string; configured: boolean; note: string }[] }>("/health/ready"), []);
   return (
