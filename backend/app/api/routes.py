@@ -523,8 +523,7 @@ def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_
             continue
         source_df = load_bars(db, inst)
         if source_df.empty:
-            if wanted:
-                quality_failures.append(f"{inst.symbol}: no price history")
+            quality_failures.append(f"{inst.symbol}: no price history")
             continue
         quality = assess(source_df, req.market, stale_after_days=settings.stale_after_days)
         if quality["status"] == "fail":
@@ -541,7 +540,8 @@ def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_
         frames[inst.symbol] = df
         if len(frames) >= 50:
             break
-    if quality_failures:
+    # Stocks the user picked must all be usable; for "all stocks" the unusable ones are left out and reported.
+    if quality_failures and (wanted or not frames):
         raise HTTPException(422, "Portfolio backtest blocked by market-data quality checks: " + " | ".join(quality_failures[:10]))
     missing = sorted(wanted - set(frames))
     if missing:
@@ -551,8 +551,9 @@ def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_
                           lot_size=MIN_LOT.get(req.market, 1), sizing=req.sizing, max_positions=req.max_positions,
                           risk_fraction=req.risk_fraction, max_position_fraction=req.max_position_fraction)
     try:
-        return run_portfolio_backtest(frames, req.strategy,
-                                      {k: (int(v) if float(v).is_integer() else v) for k, v in req.params.items()}, cfg)
+        result = run_portfolio_backtest(frames, req.strategy,
+                                        {k: (int(v) if float(v).is_integer() else v) for k, v in req.params.items()}, cfg)
+        return {**result, "skipped": quality_failures}
     except (ValueError, TypeError) as exc:
         raise HTTPException(422, str(exc)) from exc
 

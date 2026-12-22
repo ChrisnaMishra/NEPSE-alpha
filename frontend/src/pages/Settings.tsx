@@ -53,7 +53,7 @@ export default function SettingsPage() {
           </label>
           {passwordError && <p role="alert" className="text-xs text-down">{passwordError}</p>}
           {passwordMessage && <p role="status" className="text-xs text-up">{passwordMessage}</p>}
-          <button className="btn-primary justify-self-start" type="submit" disabled={savingPassword}>
+          <button className="btn justify-self-start" type="submit" disabled={savingPassword}>
             {savingPassword ? "Updating…" : "Update password"}
           </button>
         </form>

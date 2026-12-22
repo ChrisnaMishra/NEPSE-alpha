@@ -5,6 +5,7 @@ No real company or index is given synthetic prices. Index cards stay 'no data'
 until you import real index CSVs.
 
 Usage (from the backend folder):  python ../scripts/seed_demo.py
+Create your login first (scripts/create_user.py) to also get a demo watchlist.
 """
 from __future__ import annotations
 
@@ -14,8 +15,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "backend"))
 
 import app.models  # noqa: E402,F401
-from app.database.session import Base, SessionLocal, engine  # noqa: E402
-from app.models import WatchlistItem  # noqa: E402
+from app.database.session import Base, SessionLocal, check_schema, engine  # noqa: E402
+from app.models import User, WatchlistItem  # noqa: E402
 from app.services.market_data.simulator import generate  # noqa: E402
 from app.services.market_data.storage import upsert_series  # noqa: E402
 
@@ -34,15 +35,20 @@ DEMO = [
 
 def main() -> None:
     Base.metadata.create_all(engine)
+    check_schema()
     db = SessionLocal()
     try:
+        owner = db.query(User).order_by(User.id).first()  # the watchlist is personal; prices are shared
         for i, (mkt, sym, name, sector, px, drift, vol) in enumerate(DEMO):
             s = generate(mkt, sym, days=420, start_price=px, drift=drift, vol=vol, seed=100 + i)
             res = upsert_series(db, s, name=name, sector=sector)
             print(f"{mkt} {sym}: +{res['inserted']} new, {res['updated']} updated (simulated)")
-            if i % 3 == 0 and not db.query(WatchlistItem).filter_by(instrument_id=res["instrument_id"]).first():
-                db.add(WatchlistItem(instrument_id=res["instrument_id"], note="demo"))
+            if owner and i % 3 == 0 and not db.query(WatchlistItem).filter_by(
+                    user_id=owner.id, instrument_id=res["instrument_id"]).first():
+                db.add(WatchlistItem(user_id=owner.id, instrument_id=res["instrument_id"], note="demo"))
         db.commit()
+        if owner is None:
+            print("No login yet, so no demo watchlist was added. Create one with create_user.py and run this again.")
     finally:
         db.close()
 

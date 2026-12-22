@@ -39,7 +39,8 @@ main .overflow-x-auto { max-width: 100%; }
 @media (max-width: 767px) {
   body { font-size: 14px; }
   header { padding-top: max(0.5rem, env(safe-area-inset-top)); }
-  main { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+  /* clears the fixed bottom navigation (3.5rem tall) */
+  main { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
   aside { width: min(84vw, 320px); padding-bottom: env(safe-area-inset-bottom); }
   .btn, .btn-ghost { min-height: 44px; }
   .input { min-height: 44px; font-size: 16px; }

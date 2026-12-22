@@ -88,6 +88,15 @@ def test_portfolio_backtest_rejects_stale_selected_symbol(client):
     assert "STALE-PORT" in r.json()["detail"] and "stale data" in r.json()["detail"]
 
 
+def test_portfolio_backtest_of_all_stocks_leaves_out_and_reports_stale_ones(client):
+    upload(client, symbol="GOOD-PORT")
+    upload(client, symbol="STALE-PORT", end=date.today() - timedelta(days=40))
+    r = client.post("/api/backtest/portfolio", json={"market": "NP", "strategy": "sma_crossover"})
+    assert r.status_code == 200, r.text
+    assert r.json()["symbols"] == ["GOOD-PORT"]
+    assert len(r.json()["skipped"]) == 1 and r.json()["skipped"][0].startswith("STALE-PORT: stale data")
+
+
 def test_portfolio_backtest_rejects_invalid_date_range(client):
     upload(client, symbol="RANGE-PORT")
     r = client.post("/api/backtest/portfolio", json={"market": "NP", "symbols": ["RANGE-PORT"],

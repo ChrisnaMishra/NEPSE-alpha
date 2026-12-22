@@ -13,7 +13,9 @@ This is a source-code and CI review. It is not a production penetration test, in
 
 ## Confirmed blockers
 
-### P0 — Multi-user data isolation is absent
+### P0 — Multi-user data isolation (resolved on this branch)
+
+**Resolved:** migration 0005 and owner-scoped routes now separate each login's holdings, watchlist, paper accounts and alerts, with cross-user tests. The original finding is kept below for the record.
 
 The authentication layer supports a user table and session cookies, but personal records such as holdings, watchlists, paper accounts, alert rules/events and signal history are not associated with a user ID. Their API queries are global. A second authenticated login would be able to see and modify the same records.
 
@@ -41,22 +43,22 @@ The authentication layer supports a user table and session cookies, but personal
 
 ## High-priority correctness and security work
 
-1. **Password change is missing.** Repository issue #6 tracks the endpoint/UI and session revocation.
+1. **Password change (resolved on this branch).** Settings now has a password form; changing it signs out every other session (issue #6).
 2. **No general API rate limiting or audit log.** Login lockout is per user only; privileged actions and data changes are not audit-trailed.
 3. **Future-dated market bars were not rejected.** A future-dated price could previously pass the paper-trading age check. A quality-gate rejection, paper-fill rejection and regression tests have now been added.
 4. **Backfilled signal provenance was not point-in-time.** Backfill used provenance from the complete series for every historical signal. It now derives provenance from the truncated data available at that signal date.
 5. **NEPSE weekday documentation was stale.** The old market-data and installation guides still said Sunday–Thursday. They now state Sunday–Thursday through 2026-04-05 and Monday–Friday from 2026-04-06. This date is supported by contemporaneous reporting; official session records/notices should remain the source of truth.
 6. **Mobile bottom navigation was claimed but absent in the actual app component.** It has now been added for Home, Markets, Scan, Portfolio and Paper.
 7. **Financial fee/tax assumptions need verification.** The NEPSE fee model includes a Rs. 25 DP charge on both sides and does not calculate capital-gains tax in paper-trading realised P/L. Broker schedules and official tax/DP rules should be reconciled before presenting P/L as net of all charges. India/US fee assumptions also need current-market verification.
-8. **Backtests do not enforce the full data-quality gate.** Signals withhold on failed/stale data, but the backtest endpoint loads the selected series and runs the strategy without first rejecting a failed quality assessment. Add a consistent preflight gate and explicit override only if justified.
-9. **Import normalization silently keeps the last duplicate date.** This prevents duplicate database rows but hides conflicting source rows instead of reporting them to the operator. A staging/validation report should preserve original row numbers and conflicting values.
+8. **Backtest data-quality gate (resolved on this branch).** Failed or stale data now blocks a backtest of the chosen stocks. When a portfolio backtest covers all stocks, unusable ones are left out and listed in the result.
+9. **Duplicate import dates (partly resolved on this branch).** Conflicting rows for one date are now rejected instead of silently keeping the last. A staging/validation report should preserve original row numbers and conflicting values.
 10. **No password/session audit trail or session cleanup policy.** Expired sessions remain stored; add scheduled cleanup and audit events.
 
 ## Existing known follow-ups
 
 - #4 — Test importers with real NEPSE/NSE files.
 - #5 — Run Docker setup end-to-end.
-- #6 — Add password change.
+- #6 — Add password change (done on this branch).
 - #7 — Speed up signal backfill while preserving identical results and no look-ahead.
 - #10 — Current Phase 5/mobile/data-foundation PR.
 
@@ -69,7 +71,8 @@ The authentication layer supports a user table and session cookies, but personal
 - Added regression tests for future-dated market data and paper orders.
 - Corrected historical signal backfill to use point-in-time provenance.
 - Updated outdated NEPSE weekday instructions in the market-data and installation guides.
-- Documented the single-user/shared-data restriction in the security guide.
+- Documented data ownership and the remaining deployment controls in the security guide.
+- Fixed the demo script, the upgrade of databases seeded before a login existed, and the missing warning when the database needs upgrading.
 
 ## CI and release gates
 

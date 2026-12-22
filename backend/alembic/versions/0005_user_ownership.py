@@ -45,11 +45,19 @@ def upgrade() -> None:
     bind = op.get_bind()
     user_ids = [row[0] for row in bind.execute(text("SELECT id FROM users ORDER BY id")).fetchall()]
     personal_tables = ("holdings", "watchlist", "paper_accounts", "alert_rules")
+    if not user_ids:
+        # seed_demo.py used to add these rows before any login existed. They belong to nobody and
+        # can be recreated by running the script again, so they must not block the upgrade.
+        bind.execute(text(
+            "DELETE FROM watchlist WHERE note = 'demo' AND instrument_id IN "
+            "(SELECT id FROM instruments WHERE symbol LIKE 'DEMO-%')"
+        ))
     has_legacy_data = any(bind.execute(text(f"SELECT 1 FROM {table} LIMIT 1")).first() for table in personal_tables)
     if has_legacy_data and len(user_ids) != 1:
         raise RuntimeError(
-            "Cannot safely assign existing personal data: expected exactly one existing user. "
-            "Back up the database and resolve account ownership before retrying migration 0005."
+            f"Cannot safely assign existing personal data: expected exactly one login, found {len(user_ids)}. "
+            "Back up the database. With no login, create one with scripts/create_user.py and retry; "
+            "with several, decide who owns the data before retrying migration 0005."
         )
 
     for table in personal_tables:
