@@ -100,7 +100,7 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 async def import_csv(market: MarketCode = Form(...), symbol: str = Form(..., pattern=SYMBOL_PATTERN),
                      name: str = Form("", max_length=200), sector: str = Form("", max_length=100),
                      is_index: bool = Form(False),
-                     file: UploadFile = File(...), db: Session = Depends(get_db)):
+                     file: UploadFile = File(...), user: User = Depends(require_user), db: Session = Depends(get_db)):
     content = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "CSV larger than 10 MB")
@@ -114,7 +114,7 @@ async def import_csv(market: MarketCode = Form(...), symbol: str = Form(..., pat
     inst = require_instrument(db, market, symbol)
     df = load_bars(db, inst)
     return {**res, "quality": assess(df, market, stale_after_days=settings.stale_after_days),
-            "alerts": evaluate_all(db, {inst.id})}
+            "alerts": evaluate_all(db, {inst.id}, user_id=user.id)}
 
 
 # ---------- scanner & signals ----------
