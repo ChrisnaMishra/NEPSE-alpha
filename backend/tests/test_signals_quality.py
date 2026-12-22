@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 
+from app.core.markets import is_trading_day
 from app.services.market_data.base import normalise_ohlcv
 from app.services.market_data.quality import assess
 from app.services.market_data.simulator import generate
@@ -51,7 +52,7 @@ def test_stale_data_withholds_signal():
 
 
 def test_insufficient_bars_withholds_signal():
-    sig = generate_signal(trending(days=30), "US", "X")
+    sig = generate(trending(days=30), "US", "X")
     assert sig["action"] == "NO_SIGNAL"
 
 
@@ -71,6 +72,16 @@ def test_normalise_dedupes_and_sorts():
     assert out["close"].tolist() == [1.5, 2.5]  # duplicate date keeps last occurrence
 
 
-def test_nepse_calendar_sunday_to_thursday():
-    s = generate("NP", "DEMO", days=50).bars
-    assert set(pd.to_datetime(s["date"]).dt.day_of_week) <= {6, 0, 1, 2, 3}
+def test_nepse_calendar_uses_historical_week_before_change():
+    assert is_trading_day("NP", date(2026, 4, 5))  # Sunday was a trading day
+    assert not is_trading_day("NP", date(2026, 4, 5) + timedelta(days=5))  # Friday was closed
+
+
+def test_nepse_calendar_uses_monday_friday_after_change():
+    assert not is_trading_day("NP", date(2026, 4, 6) + timedelta(days=6))  # Sunday closed
+    assert is_trading_day("NP", date(2026, 4, 10))  # Friday open
+
+
+def test_nepse_simulator_obeys_current_week():
+    s = generate("NP", "DEMO", days=50, end=date(2026, 12, 22)).bars
+    assert set(pd.to_datetime(s["date"]).dt.day_of_week) <= {0, 1, 2, 3, 4}
