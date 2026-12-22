@@ -74,3 +74,18 @@ def test_password_change_requires_current_password_and_revokes_old_sessions(clie
 def test_bad_cookie_rejected(anon_client):
     anon_client.cookies.set("hub_session", "forged")
     assert anon_client.get("/api/markets").status_code == 401
+
+
+def test_second_user_creation_is_rejected_and_existing_multi_user_db_is_locked(client):
+    import pytest
+    from app.core.security import create_user
+    from app.database.session import SessionLocal
+    from app.models import User
+
+    db = SessionLocal()
+    with pytest.raises(ValueError, match="restricted to one trusted user"):
+        create_user(db, "second", "another long password")
+    db.add(User(username="legacy-second", password_hash=hash_password("another long password")))
+    db.commit()
+    db.close()
+    assert client.get("/api/markets").status_code == 503
