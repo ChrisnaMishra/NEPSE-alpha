@@ -18,6 +18,8 @@
 * Dependency checks: `pip-audit -r backend/requirements.txt` and `npm audit` (both run in CI).
 
 ## Known gaps (still keep it on localhost)
+
+**Do not enable multiple user accounts or expose this app to the public internet.** Although the login table can contain multiple users, holdings, watchlists, paper accounts, alert rules/events and signal history are not scoped to an owner. Every authenticated user can see or modify the same shared records. Until owner IDs, per-user query filters, migrations and cross-user authorization tests are implemented, use one trusted login only.
 * Single user/role only; no role-based authorization yet (needed if multi-user is added).
 * No HTTPS termination bundled; set `COOKIE_SECURE=true` behind an HTTPS proxy.
 * No general API rate limiting or audit log yet (login lockout only).
