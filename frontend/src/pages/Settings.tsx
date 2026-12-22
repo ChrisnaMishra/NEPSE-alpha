@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { api } from "../api";
 import { Card, ErrorBox, useAsync } from "../components/ui";
 import { AlphaRefresh } from "../components/AlphaRefresh";
@@ -15,6 +16,41 @@ export default function SettingsPage() {
           <tr><td>Real-money trading</td><td className="text-up">{h.data ? (h.data.real_trading_enabled ? "ENABLED (unexpected!)" : "Disabled (by design)") : "—"}</td></tr>
           <tr><td>LLM provider</td><td>None (local deterministic analysis)</td></tr>
         </tbody></table>
+      </Card>
+      <Card title="Change password">
+        <form className="grid gap-2" onSubmit={async (event) => {
+          event.preventDefault();
+          setPasswordMessage("");
+          setPasswordError("");
+          if (newPassword !== confirmPassword) { setPasswordError("New passwords do not match."); return; }
+          if (newPassword.length < 10) { setPasswordError("Use at least 10 characters for the new password."); return; }
+          setSavingPassword(true);
+          try {
+            await api.post("/auth/password", { current_password: currentPassword, new_password: newPassword });
+            setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+            setPasswordMessage("Password changed. Other active sessions have been signed out.");
+          } catch (error) {
+            setPasswordError(error instanceof Error ? error.message : "Could not change password.");
+          } finally { setSavingPassword(false); }
+        }}>
+          <label className="grid gap-1 text-xs text-ink-300">Current password
+            <input className="input" type="password" autoComplete="current-password" value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)} required maxLength={256} />
+          </label>
+          <label className="grid gap-1 text-xs text-ink-300">New password
+            <input className="input" type="password" autoComplete="new-password" value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)} required minLength={10} maxLength={256} />
+          </label>
+          <label className="grid gap-1 text-xs text-ink-300">Confirm new password
+            <input className="input" type="password" autoComplete="new-password" value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)} required minLength={10} maxLength={256} />
+          </label>
+          {passwordError && <p role="alert" className="text-xs text-down">{passwordError}</p>}
+          {passwordMessage && <p role="status" className="text-xs text-up">{passwordMessage}</p>}
+          <button className="btn-primary justify-self-start" type="submit" disabled={savingPassword}>
+            {savingPassword ? "Updating…" : "Update password"}
+          </button>
+        </form>
       </Card>
       <Card title="Configuration">
         <p className="text-ink-300 text-xs">Settings are read from the <code>.env</code> file in the project root (copy <code>.env.example</code>). API keys are never shown or stored in the browser.</p>
