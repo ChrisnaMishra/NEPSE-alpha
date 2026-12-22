@@ -80,8 +80,9 @@ def test_bad_cookie_rejected(anon_client):
 def test_second_user_can_be_created_without_disabling_first_user(client):
     db = SessionLocal()
     second = create_user(db, "second", "another long password")
+    username = second.username
     db.close()
-    assert second.username == "second"
+    assert username == "second"
     assert client.get("/api/markets").status_code == 200
 
 
