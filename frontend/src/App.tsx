@@ -99,7 +99,7 @@ export default function App() {
               <span className="text-[11px] text-ink-300 hidden sm:inline">{auth.username}</span>
               <button className="btn-ghost text-[11px] py-0.5" onClick={logout}>Sign out</button>
             </header>
-            <main className="flex-1 overflow-y-auto p-2 sm:p-4">
+            <main className="flex-1 overflow-y-auto p-2 pb-20 sm:p-4 sm:pb-4">
               <Routes>
                 <Route path="/" element={<Overview />} />
                 <Route path="/markets" element={<Markets />} />
@@ -117,6 +117,21 @@ export default function App() {
                 <Route path="/alerts" element={<Alerts />} />
               </Routes>
             </main>
+            <nav aria-label="Primary mobile navigation" className="md:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 border-t border-ink-700 bg-ink-900/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+              {[
+                ["/", "Home"],
+                ["/markets", "Markets"],
+                ["/scanner", "Scan"],
+                ["/portfolio", "Portfolio"],
+                ["/paper", "Paper"],
+              ].map(([to, label]) => (
+                <NavLink key={to} to={to} end={to === "/"}
+                  className={({ isActive }) => `flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[10px] ${isActive ? "text-accent" : "text-ink-400"}`}>
+                  <span aria-hidden="true" className="text-base">{({Home:"⌂",Markets:"▥",Scan:"⌕",Portfolio:"▤",Paper:"⇄"} as Record<string,string>)[label]}</span>
+                  <span>{label}</span>
+                </NavLink>
+              ))}
+            </nav>
           </div>
         </div>
       </BrowserRouter>

@@ -11,8 +11,8 @@ from app.services.market_data.storage import load_bars
 from app.services.risk.sizing import historical_var
 
 
-def portfolio_summary(db: Session) -> dict:
-    holdings = db.scalars(select(Holding)).all()
+def portfolio_summary(db: Session, user_id: int) -> dict:
+    holdings = db.scalars(select(Holding).where(Holding.user_id == user_id)).all()
     rows, closes = [], {}
     for h in holdings:
         bars = load_bars(db, h.instrument)

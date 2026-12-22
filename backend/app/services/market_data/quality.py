@@ -26,6 +26,10 @@ def assess(df: pd.DataFrame, market: str, today: date | None = None, stale_after
         return {"status": "fail", "bars": 0, "issues": ["No price data stored"], "warnings": [],
                 "last_date": None, "stale": True, "coverage": 0.0}
 
+    future = int((df["date"] > today).sum())
+    if future:
+        issues.append(f"{future} bars have future dates")
+
     dupes = int(df["date"].duplicated().sum())
     if dupes:
         issues.append(f"{dupes} duplicate dates")

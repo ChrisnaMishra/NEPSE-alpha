@@ -17,12 +17,12 @@ class OrderRejected(ValueError):
     pass
 
 
-def create_account(db: Session, name: str, market: str, initial_cash: float | None = None) -> PaperAccount:
+def create_account(db: Session, user_id: int, name: str, market: str, initial_cash: float | None = None) -> PaperAccount:
     m = get_market(market)
     cash = float(initial_cash if initial_cash is not None else settings.paper_initial_capital)
     if cash <= 0:
         raise ValueError("initial cash must be positive")
-    acct = PaperAccount(name=name, market=m.code, currency=m.currency, initial_cash=cash, cash=cash)
+    acct = PaperAccount(user_id=user_id, name=name, market=m.code, currency=m.currency, initial_cash=cash, cash=cash)
     db.add(acct)
     db.commit()
     return acct
@@ -49,7 +49,10 @@ def place_order(db: Session, account: PaperAccount, instrument: Instrument, side
     bar = latest_bar(db, instrument.id)
     if bar is None:
         raise OrderRejected("No recorded price for this instrument; order refused")
-    age = ((today or date.today()) - bar.date).days
+    current_date = today or date.today()
+    if bar.date > current_date:
+        raise OrderRejected(f"Latest recorded price is future-dated ({bar.date}); order refused")
+    age = (current_date - bar.date).days
     if age > settings.stale_after_days:
         raise OrderRejected(f"Latest price is {age} days old (limit {settings.stale_after_days}); order refused")
 

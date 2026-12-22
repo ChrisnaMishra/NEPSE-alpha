@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import REAL_TRADING_ENABLED, settings
@@ -13,10 +13,12 @@ from app.core.security import (
     check_csrf,
     current_user,
     end_session,
+    hash_password,
     start_session,
+    verify_password,
 )
 from app.database.session import get_db
-from app.models import User
+from app.models import AuthSession, User
 from app.services.market_data.registry import provider_status
 
 public = APIRouter(prefix="/api")
@@ -56,6 +58,33 @@ def login(req: LoginRequest, request: Request, response: Response, db: Session =
     response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="strict", secure=settings.cookie_secure,
                         max_age=settings.session_hours * 3600, path="/")
     return {"username": user.username, "expires_at": expires.isoformat()}
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=10, max_length=256)
+
+
+@public.post("/auth/password")
+def change_password(req: PasswordChangeRequest, request: Request, response: Response,
+                    db: Session = Depends(get_db)):
+    check_csrf(request)
+    user = current_user(request, db)
+    if user is None:
+        raise HTTPException(401, "Not authenticated")
+    if not verify_password(req.current_password, user.password_hash):
+        raise HTTPException(403, "Current password is incorrect")
+    try:
+        user.password_hash = hash_password(req.new_password)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    # Revoke every existing session, then issue one fresh session to this device.
+    db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    db.commit()
+    token, expires = start_session(db, user)
+    response.set_cookie(COOKIE_NAME, token, httponly=True, samesite="strict", secure=settings.cookie_secure,
+                        max_age=settings.session_hours * 3600, path="/")
+    return {"status": "password_changed", "expires_at": expires.isoformat()}
 
 
 @public.post("/auth/logout", status_code=204)
