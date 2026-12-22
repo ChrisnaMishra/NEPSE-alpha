@@ -15,7 +15,7 @@ from app.core.fees import MIN_LOT, FlatBpsFeeModel, fee_model_for
 from app.core.markets import MARKETS, market_session
 from app.core.security import require_user
 from app.database.session import get_db
-from app.models import CorporateAction, ExchangeHoliday, Holding, Instrument, MLModel, PaperAccount, PaperOrder, WatchlistItem
+from app.models import CorporateAction, ExchangeHoliday, Holding, Instrument, MLModel, PaperAccount, PaperOrder, User, WatchlistItem
 from app.services.ai_agents.assistant import answer
 from app.services.ai_agents.team import run_team
 from app.services.backtesting.engine import BacktestConfig, run_backtest
@@ -244,31 +244,31 @@ class OrderCreate(BaseModel):
     quantity: int = Field(gt=0, le=10_000_000)
 
 
-def _account(db: Session, account_id: int) -> PaperAccount:
-    acct = db.get(PaperAccount, account_id)
+def _account(db: Session, account_id: int, user_id: int) -> PaperAccount:
+    acct = db.scalar(select(PaperAccount).where(PaperAccount.id == account_id, PaperAccount.user_id == user_id))
     if acct is None:
         raise HTTPException(404, "Paper account not found")
     return acct
 
 
 @router.get("/paper/accounts")
-def list_accounts(db: Session = Depends(get_db)):
-    return [account_summary(db, a) for a in db.scalars(select(PaperAccount))]
+def list_accounts(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return [account_summary(db, a) for a in db.scalars(select(PaperAccount).where(PaperAccount.user_id == user.id))]
 
 
 @router.post("/paper/accounts", status_code=201)
-def new_account(req: AccountCreate, db: Session = Depends(get_db)):
-    return account_summary(db, create_account(db, req.name, req.market, req.initial_cash))
+def new_account(req: AccountCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return account_summary(db, create_account(db, user.id, req.name, req.market, req.initial_cash))
 
 
 @router.get("/paper/accounts/{account_id}")
-def get_account(account_id: int, db: Session = Depends(get_db)):
-    return account_summary(db, _account(db, account_id))
+def get_account(account_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return account_summary(db, _account(db, account_id, user.id))
 
 
 @router.post("/paper/accounts/{account_id}/orders", status_code=201)
-def new_order(account_id: int, req: OrderCreate, db: Session = Depends(get_db)):
-    acct = _account(db, account_id)
+def new_order(account_id: int, req: OrderCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    acct = _account(db, account_id, user.id)
     inst = require_instrument(db, acct.market, req.symbol)
     try:
         o = place_order(db, acct, inst, req.side, req.quantity)
@@ -281,8 +281,8 @@ def new_order(account_id: int, req: OrderCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/paper/accounts/{account_id}/orders")
-def list_orders(account_id: int, db: Session = Depends(get_db)):
-    _account(db, account_id)
+def list_orders(account_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    _account(db, account_id, user.id)
     rows = db.scalars(select(PaperOrder).where(PaperOrder.account_id == account_id).order_by(PaperOrder.id.desc()))
     return [{"id": o.id, "symbol": o.instrument.symbol, "side": o.side, "quantity": o.quantity,
              "fill_price": o.fill_price, "fees": o.fees, "realized_pnl": o.realized_pnl, "fill_type": o.fill_type,
@@ -307,22 +307,22 @@ class HoldingCreate(BaseModel):
 
 
 @router.get("/portfolio")
-def portfolio(db: Session = Depends(get_db)):
-    return portfolio_summary(db)
+def portfolio(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return portfolio_summary(db, user.id)
 
 
 @router.post("/portfolio/holdings", status_code=201)
-def add_holding(req: HoldingCreate, db: Session = Depends(get_db)):
+def add_holding(req: HoldingCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
     inst = require_instrument(db, req.market, req.symbol)
-    h = Holding(instrument_id=inst.id, quantity=req.quantity, avg_price=req.avg_price, purchase_date=req.purchase_date)
+    h = Holding(user_id=user.id, instrument_id=inst.id, quantity=req.quantity, avg_price=req.avg_price, purchase_date=req.purchase_date)
     db.add(h)
     db.commit()
     return {"id": h.id}
 
 
 @router.delete("/portfolio/holdings/{holding_id}", status_code=204)
-def delete_holding(holding_id: int, db: Session = Depends(get_db)):
-    h = db.get(Holding, holding_id)
+def delete_holding(holding_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    h = db.scalar(select(Holding).where(Holding.id == holding_id, Holding.user_id == user.id))
     if h is None:
         raise HTTPException(404, "Holding not found")
     db.delete(h)
@@ -336,28 +336,28 @@ class WatchCreate(BaseModel):
 
 
 @router.get("/watchlist")
-def watchlist(db: Session = Depends(get_db)):
+def watchlist(user: User = Depends(require_user), db: Session = Depends(get_db)):
     out = []
-    for w in db.scalars(select(WatchlistItem)):
+    for w in db.scalars(select(WatchlistItem).where(WatchlistItem.user_id == user.id)):
         out.append({"id": w.id, "note": w.note, "symbol": w.instrument.symbol, "market": w.instrument.market,
                     "snapshot": snapshot(db, w.instrument)})
     return out
 
 
 @router.post("/watchlist", status_code=201)
-def add_watch(req: WatchCreate, db: Session = Depends(get_db)):
+def add_watch(req: WatchCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
     inst = require_instrument(db, req.market, req.symbol)
-    if db.scalar(select(WatchlistItem).where(WatchlistItem.instrument_id == inst.id)):
+    if db.scalar(select(WatchlistItem).where(WatchlistItem.user_id == user.id, WatchlistItem.instrument_id == inst.id)):
         raise HTTPException(409, "Already on watchlist")
-    w = WatchlistItem(instrument_id=inst.id, note=req.note)
+    w = WatchlistItem(user_id=user.id, instrument_id=inst.id, note=req.note)
     db.add(w)
     db.commit()
     return {"id": w.id}
 
 
 @router.delete("/watchlist/{item_id}", status_code=204)
-def remove_watch(item_id: int, db: Session = Depends(get_db)):
-    w = db.get(WatchlistItem, item_id)
+def remove_watch(item_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    w = db.scalar(select(WatchlistItem).where(WatchlistItem.id == item_id, WatchlistItem.user_id == user.id))
     if w is None:
         raise HTTPException(404, "Not found")
     db.delete(w)
