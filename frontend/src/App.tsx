@@ -99,7 +99,7 @@ export default function App() {
               <span className="text-[11px] text-ink-300 hidden sm:inline">{auth.username}</span>
               <button className="btn-ghost text-[11px] py-0.5" onClick={logout}>Sign out</button>
             </header>
-            <main className="flex-1 overflow-y-auto p-2 sm:p-4">
+            <main className="flex-1 overflow-y-auto p-2 pb-20 sm:p-4 sm:pb-4">
               <Routes>
                 <Route path="/" element={<Overview />} />
                 <Route path="/markets" element={<Markets />} />
