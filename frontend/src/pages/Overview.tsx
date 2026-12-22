@@ -42,7 +42,7 @@ export default function Overview() {
         </div>
       )}
       <ErrorBox error={markets.error || scan.error} />
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-3 grid-cols-1 md:grid-cols-3">
         {(markets.data ?? []).map((m) => (
           <Card key={m.market} title={`${m.name} · ${m.currency}`}
             right={<span className={`text-[11px] ${m.is_open ? "text-up" : "text-ink-500"}`}>{m.is_open ? "● OPEN" : "○ CLOSED"}</span>}>
@@ -60,7 +60,7 @@ export default function Overview() {
         ))}
       </div>
 
-      <div className="grid gap-3 md:grid-cols-4">
+      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
         <Card title="Paper portfolio">
           {acct ? (
             <div className="grid grid-cols-2 gap-2">
@@ -82,7 +82,7 @@ export default function Overview() {
           ) : <Empty>No holdings. <Link className="text-accent" to="/portfolio">Add holdings</Link></Empty>}
         </Card>
         <Card title="Market breadth (trend)">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="flex flex-wrap justify-between gap-x-3 gap-y-2">
             <Stat label="Uptrend" value={up} tone="up" />
             <Stat label="Downtrend" value={down} tone="down" />
             <Stat label="Breadth" value={fmt.pct(breadth, 0)} tone={tone(breadth)} />
@@ -100,7 +100,7 @@ export default function Overview() {
         </Card>
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-3">
+      <div className="grid gap-3 grid-cols-1 lg:grid-cols-3">
         <Card title={`Active signals · ${active.length}`} right={<Link to="/signals" className="text-accent text-[11px]">All →</Link>}>
           {active.length ? (
             <table className="data"><tbody>

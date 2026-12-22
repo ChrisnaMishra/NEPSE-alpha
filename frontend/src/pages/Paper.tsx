@@ -45,7 +45,7 @@ export default function Paper() {
     <div className="space-y-3">
       <div className="border border-accent/40 bg-accent/10 text-blue-200 rounded px-3 py-2 text-xs">PAPER TRADING. Orders fill virtually at the latest recorded close, with market fee estimates. No real orders are ever sent.</div>
       <Card title={acct.name}>
-        <div className="grid grid-cols-3 md:grid-cols-7 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-3">
           <Stat label="Equity" value={fmt.num(acct.equity, 0)} sub={acct.currency} /><Stat label="Cash" value={fmt.num(acct.cash, 0)} />
           <Stat label="Positions" value={fmt.num(acct.market_value, 0)} /><Stat label="Total return" value={fmt.pct(acct.total_return)} tone={tone(acct.total_return)} />
           <Stat label="Realised P/L" value={fmt.num(acct.realized_pnl)} tone={tone(acct.realized_pnl)} /><Stat label="Unrealised P/L" value={fmt.num(acct.unrealized_pnl)} tone={tone(acct.unrealized_pnl)} />

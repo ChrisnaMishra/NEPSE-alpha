@@ -45,11 +45,11 @@ function DailyReport() {
       <Card title="BUY / SELL signals">
         {d.signals.length ? <table className="data"><thead><tr><th>Symbol</th><th>Action</th><th>Confidence</th><th>Stop</th><th>Target 1</th><th>Why</th></tr></thead><tbody>
           {d.signals.map((s) => <tr key={s.symbol}><td>{s.symbol}</td><td><ActionBadge action={s.action} /></td><td className="num">{fmt.num(s.confidence, 1)}{s.confidence_source === "ml_calibrated_probability" ? " (ML)" : ""}</td>
-            <td className="num">{fmt.num(s.stop_loss)}</td><td className="num">{fmt.num(s.target_1)}</td><td className="whitespace-normal text-ink-300 min-w-64">{s.explanation}</td></tr>)}
+            <td className="num">{fmt.num(s.stop_loss)}</td><td className="num">{fmt.num(s.target_1)}</td><td className="whitespace-normal! text-ink-300 min-w-64">{s.explanation}</td></tr>)}
         </tbody></table> : <Empty>No BUY or SELL signals on the latest data.</Empty>}
       </Card>
       <div className="grid gap-3 md:grid-cols-2">
-        <Card title="Recent alerts">{d.alerts.length ? <table className="data"><tbody>{d.alerts.map((a, i) => <tr key={i}><td>{a.bar_date}</td><td className="whitespace-normal">{a.message}</td></tr>)}</tbody></table> : <Empty>None.</Empty>}</Card>
+        <Card title="Recent alerts">{d.alerts.length ? <table className="data"><tbody>{d.alerts.map((a, i) => <tr key={i}><td>{a.bar_date}</td><td className="whitespace-normal!">{a.message}</td></tr>)}</tbody></table> : <Empty>None.</Empty>}</Card>
         <Card title="Paper accounts (simulated)">{d.paper_accounts.length ? <table className="data"><thead><tr><th>Account</th><th>Equity</th><th>Return</th></tr></thead><tbody>
           {d.paper_accounts.map((a) => <tr key={a.name}><td>{a.name}</td><td className="num">{fmt.num(a.equity)}</td><td className="num">{fmt.pct(a.total_return)}</td></tr>)}</tbody></table> : <Empty>No paper accounts in this market.</Empty>}</Card>
       </div>
