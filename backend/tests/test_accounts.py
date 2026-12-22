@@ -3,7 +3,7 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from app.core.brokers import BROKERS, broker_list
+from app.core.brokers import BROKERS, OWN_TMS, broker_list
 from app.database.session import SessionLocal
 from app.models import User
 from tests.test_api import upload
@@ -26,13 +26,16 @@ def member(client):
     return c
 
 
-def test_broker_links_only_go_to_nepse_tms():
+def test_broker_links_go_to_nepse_or_the_brokers_own_system():
     assert len(broker_list()) == len(BROKERS) >= 85
     for b in broker_list():
-        assert b["tms_url"] is None or re.fullmatch(r"https://tms\d{2,3}\.nepsetms\.com\.np/login", b["tms_url"])
+        shared = re.fullmatch(r"https://tms\d{2,3}\.nepsetms\.com\.np/login", b["tms_url"] or "")
+        assert shared or b["number"] == 78 or b["tms_url"] == OWN_TMS[b["number"]], b
+    assert set(OWN_TMS) <= set(BROKERS) and all(u.startswith("https://") for u in OWN_TMS.values())
     by_number = {b["number"]: b for b in broker_list()}
     assert by_number[1]["tms_url"] == "https://tms01.nepsetms.com.np/login"
-    assert by_number[58]["tms_url"] is None  # the usual address does not exist
+    assert by_number[58]["tms_url"] == "https://x.naasasecurities.com.np/login"
+    assert by_number[78]["tms_url"] is None  # no working address
 
 
 def test_settings_are_saved_per_user(client, member):
