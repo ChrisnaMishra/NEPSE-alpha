@@ -34,7 +34,7 @@ table.data tr:hover td { @apply bg-ink-850; }
 .btn-ghost { @apply border border-ink-700 hover:bg-ink-800 rounded px-3 py-2 cursor-pointer; min-height: 40px; }
 label.field { @apply flex flex-col gap-1 text-[11px] text-ink-300 uppercase tracking-wide; }
 main { min-width: 0; }
-main table.data { min-width: 520px; }
+main table.data { display: block; width: 100%; max-width: 100%; overflow-x: auto; }
 main .overflow-x-auto { max-width: 100%; }
 @media (max-width: 767px) {
   body { font-size: 14px; }
