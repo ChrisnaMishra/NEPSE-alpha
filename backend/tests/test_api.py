@@ -80,6 +80,23 @@ def test_backtest_rejects_invalid_date_range(client):
     assert "start date must be on or before end date" in r.json()["detail"]
 
 
+def test_portfolio_backtest_rejects_stale_selected_symbol(client):
+    upload(client, symbol="STALE-PORT", end=date.today() - timedelta(days=40))
+    r = client.post("/api/backtest/portfolio", json={"market": "NP", "symbols": ["STALE-PORT"],
+                                                      "strategy": "sma_crossover"})
+    assert r.status_code == 422
+    assert "STALE-PORT" in r.json()["detail"] and "stale data" in r.json()["detail"]
+
+
+def test_portfolio_backtest_rejects_invalid_date_range(client):
+    upload(client, symbol="RANGE-PORT")
+    r = client.post("/api/backtest/portfolio", json={"market": "NP", "symbols": ["RANGE-PORT"],
+                                                      "strategy": "sma_crossover",
+                                                      "start": "2026-12-20", "end": "2026-12-01"})
+    assert r.status_code == 422
+    assert "start date must be on or before end date" in r.json()["detail"]
+
+
 def test_paper_trading_flow(client):
     upload(client)
     acct = client.post("/api/paper/accounts", json={"name": "t", "market": "NP", "initial_cash": 100000}).json()
