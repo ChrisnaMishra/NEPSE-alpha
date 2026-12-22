@@ -28,7 +28,7 @@ export function ActionBadge({ action }: { action: string }) {
 
 export function Card({ title, right, children, className = "" }: { title?: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`bg-ink-900 border border-ink-800 rounded-md ${className}`}>
+    <section className={`min-w-0 bg-ink-900 border border-ink-800 rounded-md ${className}`}>
       {title && (
         <header className="flex items-center justify-between px-3 py-2 border-b border-ink-800">
           <h2 className="text-[11px] uppercase tracking-wider text-ink-300 font-semibold">{title}</h2>
