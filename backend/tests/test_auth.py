@@ -101,3 +101,37 @@ def test_paper_accounts_are_isolated_between_users(client):
     assert other.get(f"/api/paper/accounts/{account_id}").status_code == 404
     assert other.get(f"/api/paper/accounts/{account_id}/orders").status_code == 404
     assert other.get(f"/api/export/paper-orders.csv?account_id={account_id}").status_code == 404
+
+
+def test_holdings_watchlist_and_alerts_are_isolated_between_users(client):
+    from app.models import Instrument
+
+    db = SessionLocal()
+    instrument = Instrument(market="NP", exchange="NEPSE", symbol="OWN1", name="Ownership Test", currency="NPR")
+    db.add(instrument)
+    db.commit()
+    db.close()
+
+    holding = client.post("/api/portfolio/holdings", json={
+        "market": "NP", "symbol": "OWN1", "quantity": 10, "avg_price": 100
+    })
+    watch = client.post("/api/watchlist", json={"market": "NP", "symbol": "OWN1", "note": "private"})
+    alert = client.post("/api/alerts/rules", json={
+        "market": "NP", "symbol": "OWN1", "kind": "price_above", "threshold": 120
+    })
+    assert holding.status_code == 201 and watch.status_code == 201 and alert.status_code == 201
+
+    db = SessionLocal()
+    create_user(db, "isolated-user", "another long password")
+    db.close()
+    other = TestClient(client.app)
+    other.headers["X-Requested-With"] = "hub"
+    login = other.post("/api/auth/login", json={"username": "isolated-user", "password": "another long password"})
+    assert login.status_code == 200
+    assert other.get("/api/portfolio").json()["holdings"] == []
+    assert other.get("/api/watchlist").json() == []
+    assert other.get("/api/alerts/rules").json() == []
+    assert other.delete(f"/api/portfolio/holdings/{holding.json()['id']}").status_code == 404
+    assert other.delete(f"/api/watchlist/{watch.json()['id']}").status_code == 404
+    assert other.patch(f"/api/alerts/rules/{alert.json()['id']}", json={"active": False}).status_code == 404
+    assert other.delete(f"/api/alerts/rules/{alert.json()['id']}").status_code == 404
