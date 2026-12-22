@@ -33,6 +33,42 @@ export function TmsButton() {
   return <NavLink to="/settings" className={style}>{settings.broker ? "My broker" : "Choose broker"}</NavLink>;
 }
 
+const REMEMBERED = "nepse-alpha-broker";
+const remembered = () => { try { return Number(localStorage.getItem(REMEMBERED)) || null; } catch { return null; } };
+
+/** After signing in, keep the broker picked on the sign-in window unless one is already saved. */
+export async function keepPickedBroker() {
+  const number = remembered();
+  if (!number) return;
+  try {
+    const mine = await api.get<UserSettings>("/me/settings");
+    if (!mine.broker) await save({ broker_number: number });
+  } catch { /* the broker can still be chosen in Settings */ }
+}
+
+/** The sign-in window's way to the broker's own TMS page. It takes no broker username or password. */
+export function TmsSignIn() {
+  const brokers = useAsync(() => api.get<Broker[]>("/brokers"), []);
+  const [number, setNumber] = useState(remembered);
+  const broker = brokers.data?.find((b) => b.number === number);
+  function choose(value: string) {
+    setNumber(Number(value) || null);
+    try { if (value) localStorage.setItem(REMEMBERED, value); else localStorage.removeItem(REMEMBERED); } catch { /* only for this visit */ }
+  }
+  return (
+    <section aria-label="Broker TMS login" className="mt-5 pt-4 border-t border-ink-800 grid gap-3">
+      <label className="field">Broker TMS login<select className="input w-full" value={broker ? broker.number : ""} onChange={(e) => choose(e.target.value)}>
+        <option value="">Choose your broker…</option>
+        {(brokers.data ?? []).map((b) => <option key={b.number} value={b.number}>{b.number} · {b.name}</option>)}
+      </select></label>
+      <ErrorBox error={brokers.error} />
+      {broker?.tms_url && <TmsLink url={broker.tms_url} label="Log in to TMS ↗" className="btn flex items-center justify-center" />}
+      {broker && !broker.tms_url && <p role="status" className="text-xs text-amber-200">We found no working TMS address for this broker. Ask the broker for its trading website.</p>}
+      {(!broker || broker.tms_url) && <p className="text-[11px] text-ink-300">{broker?.tms_url ? <>Opens {new URL(broker.tms_url).host} in a new tab. Type your TMS password only there.</> : "Opens your broker's own login page."} It does not sign you in to NEPSE Alpha.</p>}
+    </section>
+  );
+}
+
 export function BrokerCard({ demo }: { demo?: boolean }) {
   const brokers = useAsync(() => api.get<Broker[]>("/brokers"), []);
   const mine = useAsync(() => api.get<UserSettings>("/me/settings"), []);

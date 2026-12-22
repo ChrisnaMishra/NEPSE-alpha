@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.orm import Session
 
+from app.core.brokers import broker_list
 from app.core.config import REAL_TRADING_ENABLED, settings
 from app.core.security import (
     COOKIE_NAME,
@@ -84,6 +85,12 @@ def _replace_password(db: Session, user: User, password: str, response: Response
     db.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
     db.commit()
     return _set_session(db, user, response)
+
+
+@public.get("/brokers")
+def brokers():
+    """Public names and links, so the sign-in window can lead to a broker's own TMS page."""
+    return broker_list()
 
 
 @public.get("/auth/status")

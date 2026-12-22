@@ -111,3 +111,10 @@ def test_members_cannot_manage_logins_or_shared_data(client, member):
     upload(client, symbol="SHARED2")
     assert len(member.get("/api/alerts/events").json()["events"]) == 1
     assert client.get("/api/alerts/events").json()["events"] == []
+
+
+def test_broker_list_is_open_before_sign_in_but_settings_are_not(anon_client):
+    r = anon_client.get("/api/brokers")
+    assert r.status_code == 200 and len(r.json()) == len(BROKERS)
+    assert all(set(b) == {"number", "name", "tms_url"} for b in r.json())
+    assert anon_client.get("/api/me/settings").status_code == 401

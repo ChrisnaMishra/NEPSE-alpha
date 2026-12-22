@@ -3,11 +3,13 @@ import { api } from "../api";
 import { PasswordInput } from "../components/PasswordInput";
 import { ErrorBox } from "../components/ui";
 import { ShowCode } from "../components/RecoveryCode";
+import { keepPickedBroker, TmsSignIn } from "../components/Account";
 
 type Mode = "signin" | "setup" | "signup" | "recover";
 const BUTTON: Record<Mode, string> = { signin: "Sign in", setup: "Create login", signup: "Create account", recover: "Set new password" };
 
 export default function Login({ userExists, canCreate, canSignUp, onLogin }: { userExists: boolean; canCreate?: boolean; canSignUp?: boolean; onLogin: () => void }) {
+  const enter = async () => { await keepPickedBroker(); onLogin(); };
   const [mode, setMode] = useState<Mode>(userExists ? "signin" : "setup");
   const [code, setCode] = useState("");
   const [newCode, setNewCode] = useState("");
@@ -29,7 +31,7 @@ export default function Login({ userExists, canCreate, canSignUp, onLogin }: { u
       }
       if (mode === "setup") await api.post("/auth/setup", { username, password });
       await api.post("/auth/login", { username, password });
-      onLogin();
+      await enter();
     }
     catch (x) { setErr(x); } finally { setBusy(false); }
   }
@@ -38,13 +40,13 @@ export default function Login({ userExists, canCreate, canSignUp, onLogin }: { u
   const fresh = mode !== "signin";
 
   return (
-    <div className="h-full flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-ink-900 border border-ink-800 rounded-md p-6">
+    <div className="h-full overflow-y-auto flex p-4">
+      <div className="m-auto w-full max-w-sm bg-ink-900 border border-ink-800 rounded-md p-6">
         <div className="mb-5">
           <div className="text-[15px] font-bold tracking-wide">NEPSE</div>
           <div className="text-[10px] text-ink-500 tracking-[0.2em]">ALPHA</div>
         </div>
-        {newCode ? <ShowCode code={newCode} onDone={onLogin} /> : userExists || canCreate ? (
+        {newCode ? <ShowCode code={newCode} onDone={enter} /> : userExists || canCreate ? (
           <form onSubmit={submit} className="grid gap-3">
             {mode === "setup" && <p className="text-xs text-ink-300">Create your login. It is saved only on this computer.</p>}
             {mode === "signup" && <p className="text-xs text-ink-300">Create a free account. We save your username and what you add, such as shares and watchlist. Don't use your TMS or MeroShare password here.</p>}
@@ -68,6 +70,7 @@ export default function Login({ userExists, canCreate, canSignUp, onLogin }: { u
             <p>Then reload this page.</p>
           </div>
         )}
+        {!newCode && <TmsSignIn />}
         <p className="text-[10px] text-ink-500 mt-4">Paper trading only. Real-money execution is disabled.</p>
       </div>
     </div>
