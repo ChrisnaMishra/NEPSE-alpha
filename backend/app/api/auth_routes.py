@@ -13,9 +13,9 @@ from app.core.security import (
     check_csrf,
     current_user,
     end_session,
+    hash_password,
     start_session,
     verify_password,
-    hash_password,
 )
 from app.database.session import get_db
 from app.models import AuthSession, User
