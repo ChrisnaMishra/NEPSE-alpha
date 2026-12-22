@@ -1,6 +1,9 @@
+import pytest
 from fastapi.testclient import TestClient
 
-from app.core.security import hash_password, verify_password
+from app.core.security import create_user, hash_password, verify_password
+from app.database.session import SessionLocal
+from app.models import User
 from tests.conftest import TEST_PASSWORD, TEST_USER
 
 
@@ -13,7 +16,6 @@ def test_password_hash_roundtrip_and_salt():
 
 
 def test_short_password_rejected():
-    import pytest
     with pytest.raises(ValueError):
         hash_password("short")
 
@@ -77,11 +79,6 @@ def test_bad_cookie_rejected(anon_client):
 
 
 def test_second_user_creation_is_rejected_and_existing_multi_user_db_is_locked(client):
-    import pytest
-    from app.core.security import create_user
-    from app.database.session import SessionLocal
-    from app.models import User
-
     db = SessionLocal()
     with pytest.raises(ValueError, match="restricted to one trusted user"):
         create_user(db, "second", "another long password")
