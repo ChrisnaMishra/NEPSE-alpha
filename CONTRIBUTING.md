@@ -18,3 +18,5 @@ Please do not post passwords, API keys, or exchange data you are not allowed to 
    ```
 7. New dependency? Record licence, maintenance status and Python-version support in the PR.
 8. Database change? Add an Alembic migration: `alembic revision --autogenerate -m "<msg>"`.
+
+By contributing, you agree that your work is shared under the project's [MIT licence](LICENSE).
