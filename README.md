@@ -94,3 +94,7 @@ See [docs/MARKET_DATA_SOURCES.md](docs/MARKET_DATA_SOURCES.md).
 [Paper trading](docs/PAPER_TRADING_GUIDE.md) · [Security](docs/SECURITY.md) ·
 [Troubleshooting](docs/TROUBLESHOOTING.md) · [Roadmap](docs/DEVELOPMENT_ROADMAP.md) ·
 [Contributing](CONTRIBUTING.md)
+
+## Licence
+
+[MIT](LICENSE)
