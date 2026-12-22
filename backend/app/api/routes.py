@@ -450,14 +450,14 @@ async def _read_upload(file: UploadFile) -> bytes:
 @router.post("/import/bulk")
 async def import_bulk_csv(market: MarketCode = Form(...),
                           layout: Literal["auto", "generic", "nse_legacy", "nse_udiff", "nepse_price"] = Form("auto"),
-                          file: UploadFile = File(...), db: Session = Depends(get_db)):
+                          file: UploadFile = File(...), user: User = Depends(require_user), db: Session = Depends(get_db)):
     content = await _read_upload(file)
     try:
         res = import_bulk(db, market, content, layout, source_label=f"bulk:{(file.filename or 'upload')[:40]}")
     except (ProviderError, ValueError, KeyError, UnicodeDecodeError) as exc:
         db.rollback()
         raise HTTPException(422, f"Could not import: {exc}") from exc
-    return {**res, "alerts": evaluate_all(db)}
+    return {**res, "alerts": evaluate_all(db, user_id=user.id)}
 
 
 @router.post("/import/fundamentals")
@@ -485,7 +485,7 @@ class RefreshRequest(BaseModel):
 
 
 @router.post("/providers/alpha-vantage/refresh")
-def refresh_alpha_vantage(req: RefreshRequest, db: Session = Depends(get_db)):
+def refresh_alpha_vantage(req: RefreshRequest, user: User = Depends(require_user), db: Session = Depends(get_db)):
     try:
         res = refresh_us(db, req.symbols)
     except ProviderError as exc:
