@@ -490,7 +490,7 @@ def refresh_alpha_vantage(req: RefreshRequest, user: User = Depends(require_user
         res = refresh_us(db, req.symbols)
     except ProviderError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return {**res, "alerts": evaluate_all(db)}
+    return {**res, "alerts": evaluate_all(db, user_id=user.id)}
 
 
 class PortfolioBacktestRequest(BaseModel):
