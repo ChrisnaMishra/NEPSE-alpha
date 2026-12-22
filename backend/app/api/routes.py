@@ -15,7 +15,7 @@ from app.core.fees import MIN_LOT, FlatBpsFeeModel, fee_model_for
 from app.core.markets import MARKETS, market_session
 from app.core.security import require_user
 from app.database.session import get_db
-from app.models import CorporateAction, ExchangeHoliday, Holding, Instrument, MLModel, PaperAccount, PaperOrder, WatchlistItem
+from app.models import CorporateAction, ExchangeHoliday, Holding, Instrument, MLModel, PaperAccount, PaperOrder, User, WatchlistItem
 from app.services.ai_assistant.assistant import answer
 from app.services.ai_assistant.team import run_team
 from app.services.analytics.backtesting.engine import BacktestConfig, run_backtest
@@ -100,7 +100,7 @@ MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 async def import_csv(market: MarketCode = Form(...), symbol: str = Form(..., pattern=SYMBOL_PATTERN),
                      name: str = Form("", max_length=200), sector: str = Form("", max_length=100),
                      is_index: bool = Form(False),
-                     file: UploadFile = File(...), db: Session = Depends(get_db)):
+                     file: UploadFile = File(...), user: User = Depends(require_user), db: Session = Depends(get_db)):
     content = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, "CSV larger than 10 MB")
@@ -114,7 +114,7 @@ async def import_csv(market: MarketCode = Form(...), symbol: str = Form(..., pat
     inst = require_instrument(db, market, symbol)
     df = load_bars(db, inst)
     return {**res, "quality": assess(df, market, stale_after_days=settings.stale_after_days),
-            "alerts": evaluate_all(db, {inst.id})}
+            "alerts": evaluate_all(db, {inst.id}, user_id=user.id)}
 
 
 # ---------- scanner & signals ----------
@@ -206,8 +206,17 @@ def strategies():
 
 @router.post("/backtest")
 def backtest(req: BacktestRequest, db: Session = Depends(get_db)):
+    if req.start and req.end and req.start > req.end:
+        raise HTTPException(422, "Backtest start date must be on or before end date")
     inst = require_instrument(db, req.market, req.symbol)
-    df = load_bars(db, inst)
+    source_df = load_bars(db, inst)
+    quality = assess(source_df, req.market, stale_after_days=settings.stale_after_days)
+    if quality["status"] == "fail":
+        reasons = "; ".join(quality["issues"])
+        raise HTTPException(422, f"Backtest blocked by market-data quality checks: {reasons}")
+    if quality["stale"]:
+        raise HTTPException(422, f"Backtest blocked: latest market data is stale ({quality['last_date']})")
+    df = source_df
     if req.start:
         df = df[df["date"] >= req.start]
     if req.end:
@@ -235,31 +244,31 @@ class OrderCreate(BaseModel):
     quantity: int = Field(gt=0, le=10_000_000)
 
 
-def _account(db: Session, account_id: int) -> PaperAccount:
-    acct = db.get(PaperAccount, account_id)
+def _account(db: Session, account_id: int, user_id: int) -> PaperAccount:
+    acct = db.scalar(select(PaperAccount).where(PaperAccount.id == account_id, PaperAccount.user_id == user_id))
     if acct is None:
         raise HTTPException(404, "Paper account not found")
     return acct
 
 
 @router.get("/paper/accounts")
-def list_accounts(db: Session = Depends(get_db)):
-    return [account_summary(db, a) for a in db.scalars(select(PaperAccount))]
+def list_accounts(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return [account_summary(db, a) for a in db.scalars(select(PaperAccount).where(PaperAccount.user_id == user.id))]
 
 
 @router.post("/paper/accounts", status_code=201)
-def new_account(req: AccountCreate, db: Session = Depends(get_db)):
-    return account_summary(db, create_account(db, req.name, req.market, req.initial_cash))
+def new_account(req: AccountCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return account_summary(db, create_account(db, user.id, req.name, req.market, req.initial_cash))
 
 
 @router.get("/paper/accounts/{account_id}")
-def get_account(account_id: int, db: Session = Depends(get_db)):
-    return account_summary(db, _account(db, account_id))
+def get_account(account_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return account_summary(db, _account(db, account_id, user.id))
 
 
 @router.post("/paper/accounts/{account_id}/orders", status_code=201)
-def new_order(account_id: int, req: OrderCreate, db: Session = Depends(get_db)):
-    acct = _account(db, account_id)
+def new_order(account_id: int, req: OrderCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    acct = _account(db, account_id, user.id)
     inst = require_instrument(db, acct.market, req.symbol)
     try:
         o = place_order(db, acct, inst, req.side, req.quantity)
@@ -272,8 +281,8 @@ def new_order(account_id: int, req: OrderCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/paper/accounts/{account_id}/orders")
-def list_orders(account_id: int, db: Session = Depends(get_db)):
-    _account(db, account_id)
+def list_orders(account_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    _account(db, account_id, user.id)
     rows = db.scalars(select(PaperOrder).where(PaperOrder.account_id == account_id).order_by(PaperOrder.id.desc()))
     return [{"id": o.id, "symbol": o.instrument.symbol, "side": o.side, "quantity": o.quantity,
              "fill_price": o.fill_price, "fees": o.fees, "realized_pnl": o.realized_pnl, "fill_type": o.fill_type,
@@ -298,22 +307,22 @@ class HoldingCreate(BaseModel):
 
 
 @router.get("/portfolio")
-def portfolio(db: Session = Depends(get_db)):
-    return portfolio_summary(db)
+def portfolio(user: User = Depends(require_user), db: Session = Depends(get_db)):
+    return portfolio_summary(db, user.id)
 
 
 @router.post("/portfolio/holdings", status_code=201)
-def add_holding(req: HoldingCreate, db: Session = Depends(get_db)):
+def add_holding(req: HoldingCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
     inst = require_instrument(db, req.market, req.symbol)
-    h = Holding(instrument_id=inst.id, quantity=req.quantity, avg_price=req.avg_price, purchase_date=req.purchase_date)
+    h = Holding(user_id=user.id, instrument_id=inst.id, quantity=req.quantity, avg_price=req.avg_price, purchase_date=req.purchase_date)
     db.add(h)
     db.commit()
     return {"id": h.id}
 
 
 @router.delete("/portfolio/holdings/{holding_id}", status_code=204)
-def delete_holding(holding_id: int, db: Session = Depends(get_db)):
-    h = db.get(Holding, holding_id)
+def delete_holding(holding_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    h = db.scalar(select(Holding).where(Holding.id == holding_id, Holding.user_id == user.id))
     if h is None:
         raise HTTPException(404, "Holding not found")
     db.delete(h)
@@ -327,28 +336,28 @@ class WatchCreate(BaseModel):
 
 
 @router.get("/watchlist")
-def watchlist(db: Session = Depends(get_db)):
+def watchlist(user: User = Depends(require_user), db: Session = Depends(get_db)):
     out = []
-    for w in db.scalars(select(WatchlistItem)):
+    for w in db.scalars(select(WatchlistItem).where(WatchlistItem.user_id == user.id)):
         out.append({"id": w.id, "note": w.note, "symbol": w.instrument.symbol, "market": w.instrument.market,
                     "snapshot": snapshot(db, w.instrument)})
     return out
 
 
 @router.post("/watchlist", status_code=201)
-def add_watch(req: WatchCreate, db: Session = Depends(get_db)):
+def add_watch(req: WatchCreate, user: User = Depends(require_user), db: Session = Depends(get_db)):
     inst = require_instrument(db, req.market, req.symbol)
-    if db.scalar(select(WatchlistItem).where(WatchlistItem.instrument_id == inst.id)):
+    if db.scalar(select(WatchlistItem).where(WatchlistItem.user_id == user.id, WatchlistItem.instrument_id == inst.id)):
         raise HTTPException(409, "Already on watchlist")
-    w = WatchlistItem(instrument_id=inst.id, note=req.note)
+    w = WatchlistItem(user_id=user.id, instrument_id=inst.id, note=req.note)
     db.add(w)
     db.commit()
     return {"id": w.id}
 
 
 @router.delete("/watchlist/{item_id}", status_code=204)
-def remove_watch(item_id: int, db: Session = Depends(get_db)):
-    w = db.get(WatchlistItem, item_id)
+def remove_watch(item_id: int, user: User = Depends(require_user), db: Session = Depends(get_db)):
+    w = db.scalar(select(WatchlistItem).where(WatchlistItem.id == item_id, WatchlistItem.user_id == user.id))
     if w is None:
         raise HTTPException(404, "Not found")
     db.delete(w)
@@ -441,14 +450,14 @@ async def _read_upload(file: UploadFile) -> bytes:
 @router.post("/import/bulk")
 async def import_bulk_csv(market: MarketCode = Form(...),
                           layout: Literal["auto", "generic", "nse_legacy", "nse_udiff", "nepse_price"] = Form("auto"),
-                          file: UploadFile = File(...), db: Session = Depends(get_db)):
+                          file: UploadFile = File(...), user: User = Depends(require_user), db: Session = Depends(get_db)):
     content = await _read_upload(file)
     try:
         res = import_bulk(db, market, content, layout, source_label=f"bulk:{(file.filename or 'upload')[:40]}")
     except (ProviderError, ValueError, KeyError, UnicodeDecodeError) as exc:
         db.rollback()
         raise HTTPException(422, f"Could not import: {exc}") from exc
-    return {**res, "alerts": evaluate_all(db)}
+    return {**res, "alerts": evaluate_all(db, user_id=user.id)}
 
 
 @router.post("/import/fundamentals")
@@ -476,12 +485,12 @@ class RefreshRequest(BaseModel):
 
 
 @router.post("/providers/alpha-vantage/refresh")
-def refresh_alpha_vantage(req: RefreshRequest, db: Session = Depends(get_db)):
+def refresh_alpha_vantage(req: RefreshRequest, user: User = Depends(require_user), db: Session = Depends(get_db)):
     try:
         res = refresh_us(db, req.symbols)
     except ProviderError as exc:
         raise HTTPException(400, str(exc)) from exc
-    return {**res, "alerts": evaluate_all(db)}
+    return {**res, "alerts": evaluate_all(db, user_id=user.id)}
 
 
 class PortfolioBacktestRequest(BaseModel):
@@ -503,13 +512,27 @@ class PortfolioBacktestRequest(BaseModel):
 
 @router.post("/backtest/portfolio")
 def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_db)):
+    if req.start and req.end and req.start > req.end:
+        raise HTTPException(422, "Backtest start date must be on or before end date")
     q = select(Instrument).where(Instrument.market == req.market, Instrument.is_index == 0)
     wanted = {s.upper() for s in req.symbols}
     frames = {}
+    quality_failures = []
     for inst in db.scalars(q):
         if wanted and inst.symbol not in wanted:
             continue
-        df = load_bars(db, inst)
+        source_df = load_bars(db, inst)
+        if source_df.empty:
+            quality_failures.append(f"{inst.symbol}: no price history")
+            continue
+        quality = assess(source_df, req.market, stale_after_days=settings.stale_after_days)
+        if quality["status"] == "fail":
+            quality_failures.append(f"{inst.symbol}: {'; '.join(quality['issues'])}")
+            continue
+        if quality["stale"]:
+            quality_failures.append(f"{inst.symbol}: stale data ({quality['last_date']})")
+            continue
+        df = source_df
         if req.start:
             df = df[df["date"] >= req.start]
         if req.end:
@@ -517,6 +540,9 @@ def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_
         frames[inst.symbol] = df
         if len(frames) >= 50:
             break
+    # Stocks the user picked must all be usable; for "all stocks" the unusable ones are left out and reported.
+    if quality_failures and (wanted or not frames):
+        raise HTTPException(422, "Portfolio backtest blocked by market-data quality checks: " + " | ".join(quality_failures[:10]))
     missing = sorted(wanted - set(frames))
     if missing:
         raise HTTPException(404, f"Not found in {req.market}: {', '.join(missing)}")
@@ -525,8 +551,9 @@ def backtest_portfolio(req: PortfolioBacktestRequest, db: Session = Depends(get_
                           lot_size=MIN_LOT.get(req.market, 1), sizing=req.sizing, max_positions=req.max_positions,
                           risk_fraction=req.risk_fraction, max_position_fraction=req.max_position_fraction)
     try:
-        return run_portfolio_backtest(frames, req.strategy,
-                                      {k: (int(v) if float(v).is_integer() else v) for k, v in req.params.items()}, cfg)
+        result = run_portfolio_backtest(frames, req.strategy,
+                                        {k: (int(v) if float(v).is_integer() else v) for k, v in req.params.items()}, cfg)
+        return {**result, "skipped": quality_failures}
     except (ValueError, TypeError) as exc:
         raise HTTPException(422, str(exc)) from exc
 

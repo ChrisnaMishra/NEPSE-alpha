@@ -87,11 +87,10 @@ def backfill(db: Session, market: str, symbols: list[str] | None = None, bars: i
         if len(df) <= MIN_BARS:
             continue
         counts["symbols"] += 1
-        prov = provenance(df)
         for i in range(max(MIN_BARS, len(df) - bars), len(df)):
             part = df.iloc[: i + 1]
             d = part["date"].iloc[-1]
-            sig = generate_signal(part, inst.market, inst.symbol, inst.name, None, today=d, provenance=prov)
+            sig = generate_signal(part, inst.market, inst.symbol, inst.name, None, today=d, provenance=provenance(part))
             sig.setdefault("as_of", str(d))
             sig["close"] = float(part["close"].iloc[-1])
             counts[_store(db, inst, sig, "backfill")] += 1

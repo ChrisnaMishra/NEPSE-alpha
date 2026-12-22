@@ -58,4 +58,4 @@ Task Scheduler (adjust the paths and time):
 schtasks /Create /TN "NEPSE Alpha daily run" /SC WEEKLY /D MON,TUE,WED,THU,FRI /ST 19:00 /TR "C:\path\to\venv\Scripts\python.exe C:\path\to\NEPSE-alpha\scripts\daily_run.py"
 ```
 
-NEPSE trades Sunday–Thursday, so for Nepal-only use pick `SUN,MON,TUE,WED,THU`.
+NEPSE has traded Monday–Friday since 2026-04-06. Use `MON,TUE,WED,THU,FRI` for a Nepal-only schedule.

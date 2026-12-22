@@ -9,6 +9,7 @@ interface Result {
   fees_paid: number; disclaimer: string; period: { start: string; end: string }; assumptions: Record<string, unknown>;
   equity_curve: { date: string; equity: number }[]; benchmark_curve: { date: string; equity: number }[];
   trades: { symbol: string; entry_date: string; entry_price: number; exit_date: string; exit_price: number; quantity: number; pnl: number; return_pct: number }[];
+  skipped?: string[];
   open_positions: { symbol: string; quantity: number; entry_date: string; unrealized_pnl: number }[];
 }
 
@@ -65,6 +66,8 @@ export function PortfolioBacktest() {
       {res ? (
         <>
           <div className="border border-warn/40 bg-warn/10 text-amber-200 rounded px-3 py-2 text-xs">{res.disclaimer}</div>
+          {!!res.skipped?.length && <div role="status" className="border border-warn/40 bg-warn/10 text-amber-200 rounded px-3 py-2 text-xs">
+            Left out because of data problems: {res.skipped.join(" | ")}</div>}
           <div className="grid gap-3 xl:grid-cols-3">
             <Card title={`Equity · ${res.symbols.length} symbols · ${res.period.start} → ${res.period.end}`} className="xl:col-span-2"><EquityChart series={series} /></Card>
             <Card title="Metrics vs benchmark">

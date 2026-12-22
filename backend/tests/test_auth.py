@@ -1,6 +1,8 @@
+import pytest
 from fastapi.testclient import TestClient
 
-from app.core.security import hash_password, verify_password
+from app.core.security import create_user, hash_password, verify_password
+from app.database.session import SessionLocal
 from tests.conftest import TEST_PASSWORD, TEST_USER
 
 
@@ -13,7 +15,6 @@ def test_password_hash_roundtrip_and_salt():
 
 
 def test_short_password_rejected():
-    import pytest
     with pytest.raises(ValueError):
         hash_password("short")
 
@@ -52,6 +53,86 @@ def test_csrf_header_required_for_writes(client):
     assert client.post("/api/paper/accounts", json={"name": "x", "market": "NP"}).status_code == 201
 
 
+def test_password_change_requires_current_password_and_revokes_old_sessions(client):
+    bad = client.post("/api/auth/password", json={"current_password": "wrong password",
+                                                   "new_password": "a much stronger password"})
+    assert bad.status_code == 403
+    short = client.post("/api/auth/password", json={"current_password": TEST_PASSWORD, "new_password": "short"})
+    assert short.status_code == 422
+    changed = client.post("/api/auth/password", json={"current_password": TEST_PASSWORD,
+                                                       "new_password": "a much stronger password"})
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["status"] == "password_changed"
+    assert client.get("/api/markets").status_code == 200
+    client.post("/api/auth/logout")
+    old_login = client.post("/api/auth/login", json={"username": TEST_USER, "password": TEST_PASSWORD})
+    assert old_login.status_code == 401
+    new_login = client.post("/api/auth/login", json={"username": TEST_USER,
+                                                     "password": "a much stronger password"})
+    assert new_login.status_code == 200
+
+
 def test_bad_cookie_rejected(anon_client):
     anon_client.cookies.set("hub_session", "forged")
     assert anon_client.get("/api/markets").status_code == 401
+
+
+def test_second_user_can_be_created_without_disabling_first_user(client):
+    db = SessionLocal()
+    second = create_user(db, "second", "another long password")
+    username = second.username
+    db.close()
+    assert username == "second"
+    assert client.get("/api/markets").status_code == 200
+
+
+def test_paper_accounts_are_isolated_between_users(client):
+    created = client.post("/api/paper/accounts", json={"name": "private", "market": "NP"})
+    assert created.status_code == 201, created.text
+    account_id = created.json()["id"]
+
+    db = SessionLocal()
+    create_user(db, "second-user", "another long password")
+    db.close()
+    other = TestClient(client.app)
+    other.headers["X-Requested-With"] = "hub"
+    login = other.post("/api/auth/login", json={"username": "second-user", "password": "another long password"})
+    assert login.status_code == 200, login.text
+    assert other.get("/api/paper/accounts").json() == []
+    assert other.get(f"/api/paper/accounts/{account_id}").status_code == 404
+    assert other.get(f"/api/paper/accounts/{account_id}/orders").status_code == 404
+    assert other.get(f"/api/export/paper-orders.csv?account_id={account_id}").status_code == 404
+
+
+def test_holdings_watchlist_and_alerts_are_isolated_between_users(client):
+    from app.models import Instrument
+
+    db = SessionLocal()
+    instrument = Instrument(market="NP", exchange="NEPSE", symbol="OWN1", name="Ownership Test", currency="NPR")
+    db.add(instrument)
+    db.commit()
+    db.close()
+
+    holding = client.post("/api/portfolio/holdings", json={
+        "market": "NP", "symbol": "OWN1", "quantity": 10, "avg_price": 100
+    })
+    watch = client.post("/api/watchlist", json={"market": "NP", "symbol": "OWN1", "note": "private"})
+    alert = client.post("/api/alerts/rules", json={
+        "market": "NP", "symbol": "OWN1", "kind": "price_above", "threshold": 120
+    })
+    assert holding.status_code == 201 and watch.status_code == 201 and alert.status_code == 201
+
+    db = SessionLocal()
+    create_user(db, "isolated-user", "another long password")
+    db.close()
+    other = TestClient(client.app)
+    other.headers["X-Requested-With"] = "hub"
+    login = other.post("/api/auth/login", json={"username": "isolated-user", "password": "another long password"})
+    assert login.status_code == 200
+    assert other.get("/api/portfolio").json()["holdings"] == []
+    assert other.get("/api/watchlist").json() == []
+    assert other.get("/api/alerts/rules").json() == []
+    assert other.delete(f"/api/portfolio/holdings/{holding.json()['id']}").status_code == 404
+    assert other.delete(f"/api/watchlist/{watch.json()['id']}").status_code == 404
+    assert other.patch(f"/api/alerts/rules/{alert.json()['id']}", json={"active": False}).status_code == 404
+    assert other.delete(f"/api/alerts/rules/{alert.json()['id']}").status_code == 404

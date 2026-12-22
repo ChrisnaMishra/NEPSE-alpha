@@ -17,14 +17,32 @@
   --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
 }
 
-html, body, #root { height: 100%; }
-body { @apply bg-ink-950 text-ink-100 font-sans text-[13px] antialiased; }
+:root { color-scheme: dark; }
+html, body, #root { min-height: 100%; height: 100%; }
+html { -webkit-text-size-adjust: 100%; }
+body { @apply bg-ink-950 text-ink-100 font-sans text-[13px] antialiased; margin: 0; overscroll-behavior-y: contain; }
+button, input, select, textarea { font: inherit; }
+button, [role="button"], a { -webkit-tap-highlight-color: transparent; }
+button { touch-action: manipulation; }
 .num { @apply font-mono tabular-nums; }
 table.data { @apply w-full border-collapse; }
 table.data th { @apply text-left font-medium text-ink-300 text-[11px] uppercase tracking-wide px-2 py-1.5 border-b border-ink-700 bg-ink-850 sticky top-0; }
 table.data td { @apply px-2 py-1 border-b border-ink-800 whitespace-nowrap; }
 table.data tr:hover td { @apply bg-ink-850; }
-.input { @apply bg-ink-900 border border-ink-700 rounded px-2 py-1 text-ink-100 outline-none focus:border-accent; }
-.btn { @apply bg-accent hover:bg-blue-500 text-white rounded px-3 py-1 font-medium disabled:opacity-50 cursor-pointer; }
-.btn-ghost { @apply border border-ink-700 hover:bg-ink-800 rounded px-3 py-1 cursor-pointer; }
+.input { @apply bg-ink-900 border border-ink-700 rounded px-2 py-1 text-ink-100 outline-none focus:border-accent; min-height: 40px; min-width: 0; max-width: 100%; }
+.btn { @apply bg-accent hover:bg-blue-500 text-white rounded px-3 py-2 font-medium disabled:opacity-50 cursor-pointer; min-height: 40px; }
+.btn-ghost { @apply border border-ink-700 hover:bg-ink-800 rounded px-3 py-2 cursor-pointer; min-height: 40px; }
 label.field { @apply flex flex-col gap-1 text-[11px] text-ink-300 uppercase tracking-wide; }
+main { min-width: 0; }
+main table.data { display: block; width: 100%; max-width: 100%; overflow-x: auto; }
+main .overflow-x-auto { max-width: 100%; }
+@media (max-width: 767px) {
+  body { font-size: 14px; }
+  header { padding-top: max(0.5rem, env(safe-area-inset-top)); }
+  /* clears the fixed bottom navigation (3.5rem tall) */
+  main { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+  aside { width: min(84vw, 320px); padding-bottom: env(safe-area-inset-bottom); }
+  .btn, .btn-ghost { min-height: 44px; }
+  .input { min-height: 44px; font-size: 16px; }
+  table.data th, table.data td { padding: 0.65rem 0.7rem; }
+}

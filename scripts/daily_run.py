@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
-from app.database.session import SessionLocal  # noqa: E402
+from app.database.session import SessionLocal, check_schema  # noqa: E402
 from app.services.analytics.reports.daily import daily_report, render_html  # noqa: E402
 from app.services.market_data.calendars import load_into_memory  # noqa: E402
 from app.services.tracking.alerts import evaluate_all  # noqa: E402
@@ -23,6 +23,7 @@ OUT = ROOT / "data" / "reports"
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    check_schema()
     db = SessionLocal()
     try:
         load_into_memory(db)
