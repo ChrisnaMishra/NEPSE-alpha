@@ -74,7 +74,7 @@ def test_normalise_dedupes_and_sorts():
 
 def test_nepse_calendar_uses_historical_week_before_change():
     assert is_trading_day("NP", date(2026, 4, 5))  # Sunday was a trading day
-    assert not is_trading_day("NP", date(2026, 4, 5) + timedelta(days=5))  # Friday was closed
+    assert not is_trading_day("NP", date(2026, 4, 3))  # Friday was closed
 
 
 def test_nepse_calendar_uses_monday_friday_after_change():
