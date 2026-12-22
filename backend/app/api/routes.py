@@ -206,8 +206,17 @@ def strategies():
 
 @router.post("/backtest")
 def backtest(req: BacktestRequest, db: Session = Depends(get_db)):
+    if req.start and req.end and req.start > req.end:
+        raise HTTPException(422, "Backtest start date must be on or before end date")
     inst = require_instrument(db, req.market, req.symbol)
-    df = load_bars(db, inst)
+    source_df = load_bars(db, inst)
+    quality = assess(source_df, req.market, stale_after_days=settings.stale_after_days)
+    if quality["status"] == "fail":
+        reasons = "; ".join(quality["issues"])
+        raise HTTPException(422, f"Backtest blocked by market-data quality checks: {reasons}")
+    if quality["stale"]:
+        raise HTTPException(422, f"Backtest blocked: latest market data is stale ({quality['last_date']})")
+    df = source_df
     if req.start:
         df = df[df["date"] >= req.start]
     if req.end:
